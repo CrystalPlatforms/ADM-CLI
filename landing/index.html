@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1117">
+  <title>ADM CLI — developer environment installer for macOS, Linux &amp; Windows</title>
+  <meta name="description" content="Run adm on a fresh machine, pick tool categories in one screen, and ADM installs everything the right way for your system: distribution, package manager, architecture and shell. No Node.js needed.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <!-- Link-preview cards (X, Discord, LinkedIn, Slack) render these. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ADM CLI">
+  <meta property="og:title" content="ADM CLI — developer environment installer for macOS, Linux &amp; Windows">
+  <meta property="og:description" content="Pick tool categories in one screen, ADM installs them the right way for your system, then shows a check/cross report. No Node.js needed.">
+  <meta property="og:url" content="https://adm.pages.dev/">
+  <meta property="og:image" content="https://adm.pages.dev/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="469">
+  <meta property="og:image:alt" content="ASCII art banner: ADM-CLI, hours to minutes">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #2a313c;
+      --text: #e6edf3;
+      --muted: #8a929c;
+      --accent: #58a6ff;
+      --accent-ink: #041e33;
+      --dim: #3d4854;
+    }
+    * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      /* No sideways page scroll, ever: terminals own their overflow.
+         `clip` is preferred (creates no scroll container), hidden is the
+         fallback for older browsers. */
+      overflow-x: hidden;
+      overflow-x: clip;
+    }
+    a, button { touch-action: manipulation; }
+    h1, h2 { text-wrap: balance; }
+    .pitch { text-wrap: pretty; }
+    section[id] { scroll-margin-top: 20px; }
+    /* Skip link: visible only for keyboard users. */
+    .skip-link {
+      position: absolute;
+      left: 16px;
+      top: -48px;
+      z-index: 100;
+      padding: 10px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0 0 10px 10px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .skip-link:focus-visible { top: 0; outline: 2px solid var(--accent); }
+    /* Soft ambience behind the hero, pure CSS, klepai-style. */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: -20% 0 auto;
+      height: 60vh;
+      background: radial-gradient(ellipse 60% 50% at 50% 0%,
+                  rgba(88, 166, 255, 0.10), transparent 70%);
+      pointer-events: none;
+    }
+    .top, .hero, .features, .install-cli, .channels, .roadmap, .cta, footer {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    /* Full-width header: brand left, section links centered, icons right. */
+    .top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      max-width: none;
+      padding-top: 20px;
+      padding-left: 28px;
+      padding-right: 28px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+      font: 700 1.2rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      text-decoration: none;
+      justify-self: start;
+    }
+    .brand .caret {
+      display: inline-block;
+      width: 0.55em;
+      height: 1.1em;
+      margin-left: 2px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .brand .caret { animation: caret-blink 1.2s steps(1) infinite; }
+    }
+    @keyframes caret-blink { 50% { opacity: 0; } }
+    .nav-links { display: flex; gap: 4px; }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      padding: 10px 12px;
+      border-radius: 8px;
+    }
+    .nav-links a:hover { color: var(--text); background: var(--surface); }
+    @media (max-width: 720px) { .nav-links { display: none; } }
+    .header-actions { display: flex; gap: 8px; justify-self: end; }
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .icon-btn:hover { color: var(--text); }
+    .icon-btn svg { width: 20px; height: 20px; }
+
+    .hero { text-align: center; padding-top: 48px; padding-bottom: 24px; }
+    .banner-wrap { display: flex; justify-content: center; margin-bottom: 28px; }
+    .banner {
+      font: 400 clamp(4.5px, 1.9vw, 21px)/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--dim);
+      white-space: pre;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      max-width: 100%;
+      padding: 0 4px;
+    }
+    .banner .hl { color: var(--accent); font-weight: 700; }
+    .banner-sub {
+      color: var(--muted);
+      font-size: 0.85rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      margin-top: -18px;
+    }
+    h1 { font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.15; letter-spacing: -0.02em; }
+    .pitch { color: var(--muted); font-size: 1.1rem; max-width: 42rem; margin: 16px auto 0; }
+    .badges { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+    .downloads { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .btn-ghost { background: transparent; font-weight: 400; color: var(--muted); }
+
+    /* Terminal windows: the wizard demo and the install commands. */
+    .demo-frame { margin: 36px auto 0; max-width: 900px; }
+    .terminal {
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    }
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 12px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .terminal-bar .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot-red { background: #ff5f57; }
+    .dot-yellow { background: #febc2e; }
+    .dot-green { background: #28c840; }
+    .terminal-bar .term-title {
+      margin-left: 6px;
+      color: var(--muted);
+      font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .copy-btn {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 4px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--text); border-color: #3b4552; }
+    .copy-btn.copied { color: var(--accent); border-color: var(--accent); }
+    .terminal pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font: 13.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .terminal .prompt { color: var(--accent); user-select: none; }
+    .terminal code { color: var(--text); }
+    .terminal .t-dim { color: var(--muted); }
+    .terminal .t-ok { color: #3fb950; }
+    .terminal .t-err { color: #f85149; }
+    .terminal .t-sel { color: var(--accent); }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      padding-top: 48px;
+    }
+    .feature {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .feature-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .feature-head h2 { font-size: 1.05rem; margin: 0; }
+    .feature-head svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+    .feature p { color: var(--muted); font-size: 0.95rem; }
+    .feature code {
+      color: var(--accent);
+      font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .install-cli { padding-top: 48px; padding-bottom: 8px; }
+    .install-cli .cli-inner { max-width: 640px; margin: 0 auto; text-align: center; }
+    .install-cli h2, .channels h2 {
+      font-size: 1.05rem;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+    .install-cli p { color: var(--muted); font-size: 0.95rem; }
+    .install-cli .note { font-size: 0.85rem; margin-top: 12px; }
+    .install-cli a { color: var(--accent); text-decoration: none; }
+    .channels {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      padding-top: 24px;
+      padding-bottom: 8px;
+    }
+    .channel h3 {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .channel .terminal pre { font-size: 12.5px; }
+    .channel .note { color: var(--muted); font-size: 0.82rem; margin-top: 8px; }
+
+    .roadmap { padding-top: 40px; padding-bottom: 24px; }
+    .roadmap > h2 {
+      font-size: clamp(1.4rem, 3vw, 1.8rem);
+      letter-spacing: -0.01em;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .roadmap > .section-lead {
+      color: var(--muted);
+      text-align: center;
+      max-width: 46rem;
+      margin: 0 auto 28px;
+      font-size: 0.98rem;
+    }
+    .timeline { max-width: 760px; margin: 0 auto; display: grid; gap: 10px; }
+    .timeline-item {
+      display: flex;
+      gap: 16px;
+      align-items: baseline;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+    }
+    .timeline-item .version {
+      flex: none;
+      min-width: 88px;
+      font: 700 0.9rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--accent);
+    }
+    .timeline-item .what { color: var(--muted); font-size: 0.93rem; }
+    .timeline-item .what strong { color: var(--text); font-weight: 600; }
+    .timeline-item .what code {
+      color: var(--accent);
+      font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .timeline-item.now { border-color: var(--accent); }
+    .timeline-item.now .version::after {
+      content: " · current";
+      font-weight: 400;
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .timeline-item.next .version { color: var(--muted); }
+
+    .cta { text-align: center; padding-top: 56px; padding-bottom: 8px; }
+    .cta h2 { font-size: clamp(1.3rem, 3vw, 1.7rem); letter-spacing: -0.01em; }
+    .cta p { color: var(--muted); margin-top: 8px; }
+    .cta-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding-top: 24px;
+      padding-bottom: 40px;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+
+    /* Motion: subtle, JS-gated (no JS = everything visible), reduced-motion
+       users get content instantly with zero transitions. */
+    html { scroll-behavior: smooth; }
+    .js .reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .js .reveal.in { opacity: 1; transform: none; }
+    .js .reveal-delay-1 { transition-delay: 0.08s; }
+    .js .reveal-delay-2 { transition-delay: 0.16s; }
+    .js .reveal-delay-3 { transition-delay: 0.24s; }
+    .feature, .btn, .icon-btn, .copy-btn {
+      transition: transform 0.18s ease, border-color 0.18s ease,
+                  box-shadow 0.18s ease, background 0.18s ease, color 0.18s ease;
+    }
+    .feature:hover {
+      transform: translateY(-3px);
+      border-color: #3b4552;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+    .btn:hover, .icon-btn:hover { border-color: #3b4552; }
+    .btn:active, .icon-btn:active, .copy-btn:active { transform: scale(0.98); }
+    .btn:focus-visible, .icon-btn:focus-visible, .copy-btn:focus-visible,
+    .nav-links a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .js .reveal { opacity: 1; transform: none; transition: none; }
+      .feature:hover, .btn:active, .icon-btn:active { transform: none; }
+      .brand .caret { animation: none; }
+    }
+    @media (max-width: 720px) {
+      .features, .channels { grid-template-columns: minmax(0, 1fr); }
+      .hero { padding-top: 32px; }
+      .banner-sub { margin-top: -8px; }
+      /* Long install commands wrap instead of scrolling sideways on phones.
+         CSS wrapping inserts no characters, so Copy still yields the full
+         one-line command. */
+      .terminal pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 12px;
+      }
+      .demo-frame .terminal pre { font-size: 11px; }
+    }
+    @media (max-width: 400px) {
+      .banner-sub { letter-spacing: 0.18em; }
+    }
+  </style>
+  <script>document.documentElement.classList.add("js");</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="https://github.com/CrystalPlatforms/ADM-CLI">adm<span class="caret" aria-hidden="true"></span></a>
+    <nav class="nav-links" aria-label="Page sections">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#roadmap">Roadmap</a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-btn" href="https://github.com/CrystalPlatforms/ADM-CLI" aria-label="ADM CLI on GitHub" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+      </a>
+      <a class="icon-btn" href="https://crystal-studio.dev" aria-label="CrystalPlatforms website" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+  <section class="hero">
+    <div class="banner-wrap reveal">
+      <pre class="banner" aria-hidden="true">
+
+
+    <span class="hl">#</span><span class="hl">#</span>        <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>       <span class="hl">#</span><span class="hl">#</span>              .......    ..        .........
+   <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>       <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
+  <span class="hl">#</span><span class="hl">#</span>  <span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
+  <span class="hl">#</span><span class="hl">#</span>  <span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span> <span class="hl">#</span><span class="hl">#</span> <span class="hl">#</span><span class="hl">#</span> <span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
+ <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span>  <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>  <span class="hl">#</span><span class="hl">#</span>   ......    ..          ..           ...
+ <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
+<span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span>       <span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
+<span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>       <span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
+<span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>       <span class="hl">#</span><span class="hl">#</span>              .......    .......   .........</pre>
+    </div>
+    <p class="banner-sub reveal">hours to minutes</p>
+    <h1 class="reveal">A fresh machine to a working dev environment, in one command</h1>
+    <p class="pitch reveal">Run <code style="color:var(--accent)">adm</code> on a machine you just unboxed, pick tool categories on one screen, and ADM installs each tool the right way for your system: distribution, package manager, architecture and shell. Then it shows a check/cross report. No Node.js needed.</p>
+    <div class="badges reveal reveal-delay-1">
+      <img src="https://img.shields.io/github/v/release/CrystalPlatforms/ADM-CLI?label=release" alt="Latest release" height="20">
+      <img src="https://img.shields.io/github/license/CrystalPlatforms/ADM-CLI" alt="License: MIT" height="20">
+      <img src="https://img.shields.io/github/downloads/CrystalPlatforms/ADM-CLI/total" alt="Total downloads" height="20">
+    </div>
+    <div class="downloads reveal reveal-delay-2">
+      <a class="btn btn-primary" href="#install">Install ADM</a>
+      <a class="btn btn-ghost" href="https://github.com/CrystalPlatforms/ADM-CLI" target="_blank" rel="noopener">Star on GitHub</a>
+    </div>
+
+    <figure class="demo-frame reveal reveal-delay-3">
+      <div class="terminal">
+        <div class="terminal-bar">
+          <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+          <span class="term-title">adm</span>
+        </div>
+        <pre aria-label="Example adm run: category picker followed by the install report"><code><span class="prompt">$ </span>adm
+
+<span class="t-dim">macOS 15 · arm64 · Homebrew · zsh</span>
+
+<span class="t-dim">Pick categories (space toggles, enter confirms):</span>
+<span class="t-sel">◉</span> JavaScript / TypeScript      <span class="t-sel">◉</span> Universal / DevOps
+<span class="t-sel">◉</span> Python                       <span class="t-sel">◉</span> Artificial Intelligence
+<span class="t-dim">◯</span> Go                           <span class="t-dim">◯</span> Rust
+<span class="t-dim">◯</span> Java / JVM                   <span class="t-dim">◯</span> C# / .NET
+<span class="t-dim">◯</span> Ruby                         <span class="t-dim">◯</span> PHP
+<span class="t-dim">◯</span> C / C++
+
+<span class="t-dim">4 categories · 122 tools on the menu</span>
+
+<span class="t-ok">✓</span> git          installed via Homebrew
+<span class="t-ok">✓</span> node@22      installed via Homebrew
+<span class="t-ok">✓</span> gh           installed · git identity set
+<span class="t-ok">✓</span> pnpm         installed via npm
+<span class="t-err">✗</span> docker       no automatic route here
+<span class="t-dim">             run: brew install --cask docker</span></code></pre>
+      </div>
+      <figcaption class="visually-hidden">The adm wizard: category picker on one screen, then the install report</figcaption>
+    </figure>
+  </section>
+
+  <section class="features" id="features">
+    <div class="feature reveal">
+      <div class="feature-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <h2>One wizard, the whole stack</h2>
+      </div>
+      <p><code>adm</code> with no arguments shows all 11 categories on a single screen: JavaScript, Python, Go, Rust, JVM, .NET, Ruby, PHP, C/C++, DevOps and AI. Multi-select, confirm, done. The catalog carries 277&nbsp;tools.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="feature-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <h2>Speaks your system’s dialect</h2>
+      </div>
+      <p>ADM detects the OS, distribution, package manager, architecture and shell, then installs each tool through the right channel for that combination. The same command covers macOS, Linux and Windows.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="feature-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+        <h2>A report you can act on</h2>
+      </div>
+      <p>Every run ends with a per-tool verdict: installed, reinstalled, skipped, or crossed out with a copyable hint for the manual route. A failed tool never blocks the rest, and exit codes 0, 1 and 2 make the outcome scriptable.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="feature-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16"/><path d="M9 12h11"/></svg>
+        <h2>No Node.js needed</h2>
+      </div>
+      <p>The recommended install is a portable bundle that carries its own private Node runtime inside <code>~/.adm</code>. A fresh machine needs nothing but curl. Homebrew and npm channels exist too, for machines that already have a story.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="feature-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <h2>Built for CI and agents</h2>
+      </div>
+      <p><code>ADM_TOOLS="git,jq"</code> before <code>adm</code> installs a known list with zero prompts, and never hangs on a TTY check. Add <code>ADM_DRY_RUN=1</code> to print the plan first, or <code>adm config --json</code> for a machine-readable environment report.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="feature-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <h2>Upgrades with a safety net</h2>
+      </div>
+      <p><code>adm upgrade</code> downloads the new bundle, verifies its sha256, and swaps it in atomically. The old version is backed up, and a failure mid-flight rolls everything back, so the previous install stays intact.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="feature-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+        <h2><code>adm tools</code>, the inventory</h2>
+      </div>
+      <p>A full-screen TUI listing what is installed across the package managers it knows about. Fuzzy search narrows the list, a side panel shows tool details, and keys rescan, reinstall or reveal where a tool came from.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="feature-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <h2>Dotfiles in one command</h2>
+      </div>
+      <p><code>adm dotfiles sync</code> pulls your dotfiles from a git repo straight into your home directory. <code>--only</code> syncs a subset, <code>--copy</code> writes real files instead of links, and the wizard offers to set your git identity right after it installs git.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="feature-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <h2>Errors that help</h2>
+      </div>
+      <p>Every failure message is actionable. A typo in a command suggests the closest match, a failed install prints the exact command to run, and an upgrade problem states whether the old version was restored.</p>
+    </div>
+  </section>
+
+  <section class="install-cli reveal" id="install">
+    <div class="cli-inner">
+      <h2>Install ADM</h2>
+      <p>macOS and Linux: one curl command. The bundle lands in <code>~/.adm</code> with its own private Node runtime, and the <code>adm</code> launcher goes on your PATH. No sudo.</p>
+      <div class="terminal">
+        <div class="terminal-bar">
+          <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+          <span class="term-title">sh</span>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy the install command">Copy</button>
+        </div>
+        <pre><span class="prompt" aria-hidden="true">$ </span><code>curl -fsSL https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/installer.sh | sh</code></pre>
+      </div>
+      <p class="note">Look before you leap: append <code>-- --dry-run</code> to preview what it would do. Full details in the <a href="https://github.com/CrystalPlatforms/ADM-CLI#install" target="_blank" rel="noopener">README</a>.</p>
+    </div>
+  </section>
+
+  <section class="channels">
+    <div class="channel reveal">
+      <h3>Windows</h3>
+      <div class="terminal">
+        <div class="terminal-bar">
+          <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+          <span class="term-title">PowerShell</span>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy the Windows install command">Copy</button>
+        </div>
+        <pre><code>irm https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/install.ps1 | iex</code></pre>
+      </div>
+      <p class="note">Same bundle, same private Node. The launcher lands in a folder that is already on your user PATH.</p>
+    </div>
+    <div class="channel reveal">
+      <h3>Homebrew</h3>
+      <div class="terminal">
+        <div class="terminal-bar">
+          <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+          <span class="term-title">sh</span>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy the Homebrew install commands">Copy</button>
+        </div>
+        <pre><code>brew tap CrystalPlatforms/tap
+brew install CrystalPlatforms/tap/adm</code></pre>
+      </div>
+      <p class="note">The formula wraps the portable bundle, so no system Node is required here either.</p>
+    </div>
+    <div class="channel reveal">
+      <h3>npm</h3>
+      <div class="terminal">
+        <div class="terminal-bar">
+          <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+          <span class="term-title">sh</span>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy the npm install command">Copy</button>
+        </div>
+        <pre><code>npm install -g @crystalplatforms/adm</code></pre>
+      </div>
+      <p class="note">For machines with Node.js 20 or newer already installed. Older Node gets a clear pointer back to the bundle.</p>
+    </div>
+  </section>
+
+  <section class="roadmap reveal" id="roadmap">
+    <h2>Roadmap</h2>
+    <p class="section-lead">Where ADM is, and where it goes next. Everything shipped lives in <a href="https://github.com/CrystalPlatforms/ADM-CLI/releases" target="_blank" rel="noopener">GitHub Releases</a>.</p>
+    <div class="timeline">
+      <div class="timeline-item">
+        <span class="version">v0.3.0</span>
+        <span class="what"><strong>adm upgrade</strong> with sha256 verification, atomic swap and rollback; the wizard gains reinstall/retry and a cached report.</span>
+      </div>
+      <div class="timeline-item now">
+        <span class="version">v0.4.0</span>
+        <span class="what"><strong>adm tools</strong>: a full-screen TUI inventory from three package-manager sources, parallel scan, side panel and a fuzzy search bar.</span>
+      </div>
+      <div class="timeline-item next">
+        <span class="version">v0.5.0</span>
+        <span class="what"><strong>adm doctor</strong>: read-only diagnostics of the installation and environment, from broken bins to PATH leftovers.</span>
+      </div>
+      <div class="timeline-item next">
+        <span class="version">next</span>
+        <span class="what">A revamped installation flow, end to end.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta reveal">
+    <h2>Fresh machine waiting?</h2>
+    <p>Free and open source, MIT licensed. One command between you and a working setup.</p>
+    <div class="cta-actions">
+      <a class="btn btn-primary" href="#install">Install ADM</a>
+      <a class="btn btn-ghost" href="https://github.com/CrystalPlatforms/ADM-CLI" target="_blank" rel="noopener">Star on GitHub</a>
+    </div>
+  </section>
+
+  </main>
+
+  <footer>
+    <p><a href="https://github.com/CrystalPlatforms/ADM-CLI">github.com/CrystalPlatforms/ADM-CLI</a> · MIT License · from Crystal Platforms</p>
+  </footer>
+
+  <script>
+    (function () {
+      // Scroll-reveal: hide only when JS is running (html.js), show each
+      // section as it enters the viewport; no-JS and reduced-motion users
+      // see everything instantly (CSS handles both).
+      var revealEls = document.querySelectorAll(".reveal");
+      if ("IntersectionObserver" in window) {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            if (en.isIntersecting) {
+              en.target.classList.add("in");
+              io.unobserve(en.target);
+            }
+          });
+        }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+        revealEls.forEach(function (el) { io.observe(el); });
+      } else {
+        revealEls.forEach(function (el) { el.classList.add("in"); });
+      }
+
+      // One-click copy for every terminal that has a Copy button.
+      document.querySelectorAll("[data-copy]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var code = btn.closest(".terminal").querySelector("pre code");
+          if (!code) return;
+          var done = function () {
+            btn.classList.add("copied");
+            btn.textContent = "Copied!";
+            setTimeout(function () {
+              btn.classList.remove("copied");
+              btn.textContent = "Copy";
+            }, 1600);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code.textContent).then(done, function () {});
+          } else {
+            try {
+              var range = document.createRange();
+              range.selectNodeContents(code);
+              var sel = window.getSelection();
+              sel.removeAllRanges();
+              sel.addRange(range);
+              document.execCommand("copy");
+              sel.removeAllRanges();
+              done();
+            } catch (e) { /* clipboard unavailable, the user can still select manually */ }
+          }
+        });
+      });
+    })();
+  </script>
+
+  <!-- Cookie-free page stats (GoatCounter, free tier: non-commercial use,
+       up to 100k views/month). Account: crystalstudio.goatcounter.com -->
+  <script data-goatcounter="https://crystalstudio.goatcounter.com/count"
+          async src="https://gc.zgo.at/count.v1.js"></script>
+</body>
+</html>
