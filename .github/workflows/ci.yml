@@ -133,8 +133,8 @@ jobs:
       - name: adm -v works (bundled Node)
         shell: pwsh
         run: |
-          $admCmd = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\adm.cmd"
-          & $admCmd -v
+          $admExe = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\adm.exe"
+          & $admExe -v
 
   # ── #31: tag push → build 5 bundles → GitHub Release ──────────────────
   bundle-build:
