@@ -185,10 +185,12 @@ jobs:
       - name: Stage the portable layout (opt/adm + launcher)
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          rm -rf pkg && mkdir -p pkg/opt/adm
-          tar xzf "dist/adm-v$VERSION-${{ matrix.target }}.tar.gz" -C pkg/opt/adm --strip-components=1
-          printf '#!/bin/sh\nexec /opt/adm/runtime/bin/node /opt/adm/app/bin/adm "$@"\n' > pkg/adm-launcher.sh
-          chmod 0755 pkg/adm-launcher.sh
+          # nfpm resolves contents srcs relative to CWD — stage exactly where
+          # nfpm.yaml points: ./opt/adm + ./adm-launcher.sh
+          rm -rf opt adm-launcher.sh && mkdir -p opt/adm
+          tar xzf "dist/adm-v$VERSION-${{ matrix.target }}.tar.gz" -C opt/adm --strip-components=1
+          printf '#!/bin/sh\nexec /opt/adm/runtime/bin/node /opt/adm/app/bin/adm "$@"\n' > adm-launcher.sh
+          chmod 0755 adm-launcher.sh
       - name: Build .deb + .rpm (${{ matrix.arch }})
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
