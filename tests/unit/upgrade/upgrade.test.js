@@ -356,7 +356,7 @@ describe('runUpgrade — bundle channel', () => {
 });
 
 describe('runUpgrade — npm channel', () => {
-  test('prints the npm update command instead of swapping', async () => {
+  test('old npm install → migration note with the reinstall commands (npm is retired)', async () => {
     const out = [];
     const code = await runUpgrade([], {
       env: { ADM_CHANNEL: 'npm' },
@@ -366,6 +366,10 @@ describe('runUpgrade — npm channel', () => {
       err: () => {},
     });
     expect(code).toBe(0);
-    expect(out.join('\n')).toContain('npm update -g @crystalplatforms/adm');
+    const text = out.join('\n');
+    expect(text).toContain('no longer distributed via npm');
+    expect(text).toContain('curl -fsSL https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/installer.sh | sh');
+    expect(text).toContain('irm https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/install.ps1 | iex');
+    expect(text).not.toContain('npm update');
   });
 });

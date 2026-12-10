@@ -98,6 +98,18 @@ jobs:
             debian:bookworm-slim sh /w/scripts/installer.sh >/dev/null
           docker run --rm -v "$RUNNER_TEMP/idemhome:/home/idem" -e HOME=/home/idem debian:bookworm-slim \
             sh -c 'N=$(grep -c "# adm-cli" /home/idem/.profile || true); [ "$N" = "1" ] || { echo "markers: $N"; exit 1; }'
+      - name: Completion idempotency — double install (bash) leaves exactly one completion marker
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          rm -rf "$RUNNER_TEMP/comphome" && mkdir -p "$RUNNER_TEMP/comphome"
+          docker run --rm -v "$PWD:/w" -v "$RUNNER_TEMP/comphome:/home/comp" -e HOME=/home/comp -e SHELL=/bin/bash \
+            -e ADM_BUNDLE=/w/dist/adm-v$VERSION-linux-x64.tar.gz \
+            debian:bookworm-slim sh /w/scripts/installer.sh >/dev/null
+          docker run --rm -v "$PWD:/w" -v "$RUNNER_TEMP/comphome:/home/comp" -e HOME=/home/comp -e SHELL=/bin/bash \
+            -e ADM_BUNDLE=/w/dist/adm-v$VERSION-linux-x64.tar.gz \
+            debian:bookworm-slim sh /w/scripts/installer.sh >/dev/null
+          docker run --rm -v "$RUNNER_TEMP/comphome:/home/comp" -e HOME=/home/comp debian:bookworm-slim \
+            sh -c 'N=$(grep -c "adm-cli completion" /home/comp/.bashrc || true); [ "$N" = "1" ] || { echo "completion markers: $N"; exit 1; }'
 
   # ── #31: PowerShell installer on a real Windows runner ────────────────
   installer-windows:
@@ -154,8 +166,6 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Generate Homebrew formula (with real sha256)
-        run: node scripts/homebrew/gen-formula.js --dist dist --out dist/adm.rb
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:

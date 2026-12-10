@@ -14,6 +14,8 @@
 #   5. installs the launcher to ~/.local/bin/adm  (ADM_BIN_DIR overrides)
 #   6. adds one PATH entry to the current shell's rc (marker-managed,
 #      idempotent — running twice leaves zero duplicates)
+#   7. adds one completion entry (bash/zsh) to the same rc (marker-managed,
+#      idempotent — removed again by `adm uninstall`)
 #
 # No sudo, no system Node. Env overrides: ADM_VERSION, ADM_BUNDLE,
 # ADM_BUNDLE_SHA256, ADM_HOME, ADM_BIN_DIR, ADM_DRY_RUN=1.
@@ -98,6 +100,7 @@ else
     info "[PLAN] would unpack to $PREFIX/{app,runtime}"
     info "[PLAN] would install the launcher to $BIN_DIR/adm"
     info "[PLAN] would add one PATH entry (marker '# adm-cli') to the current shell's rc"
+    info "[PLAN] would add one completion entry (marker '# adm-cli completion') to the same rc"
     echo ""
     echo "  Dry run complete — nothing was written."
     exit 0
@@ -137,6 +140,7 @@ if [ "$DRY_RUN" = "1" ]; then
   info "[PLAN] would unpack to $PREFIX/{app,runtime}"
   info "[PLAN] would install the launcher to $BIN_DIR/adm"
   info "[PLAN] would add one PATH entry (marker '# adm-cli') to the current shell's rc"
+  info "[PLAN] would add one completion entry (marker '# adm-cli completion') to the same rc"
   echo ""
   echo "  Dry run complete — nothing was written."
   exit 0
@@ -169,7 +173,8 @@ ok "launcher installed: $BIN_DIR/adm"
 
 # ── 6. PATH entry in the current shell's rc (idempotent) ───────────
 RC="$HOME/.profile"
-case "$(basename "${SHELL:-}" 2>/dev/null)" in
+SHELL_NAME=$(basename "${SHELL:-}" 2>/dev/null)
+case "$SHELL_NAME" in
   bash)
     RC="$HOME/.bashrc"
     [ -f "$RC" ] || RC="$HOME/.bash_profile"
@@ -183,6 +188,27 @@ else
   printf '\n# adm-cli\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$RC"
   ok "added one PATH entry to $RC (marker: # adm-cli)"
 fi
+
+# ── 7. completion entry in the same rc (bash/zsh, idempotent) ──────
+case "$SHELL_NAME" in
+  bash|zsh)
+    COMP_FILE="$PREFIX/app/scripts/completion/adm.$SHELL_NAME"
+    if [ -f "$COMP_FILE" ]; then
+      step "ensuring completion entry in $RC"
+      if [ -f "$RC" ] && grep -q 'adm-cli completion' "$RC" 2>/dev/null; then
+        ok "completion already wired in $RC — nothing to add"
+      else
+        printf '\n# adm-cli completion\nsource "%s"\n' "$COMP_FILE" >> "$RC"
+        ok "added completion entry to $RC (marker: # adm-cli completion)"
+      fi
+    else
+      warn "no completion script in this bundle ($COMP_FILE) — skipping"
+    fi
+    ;;
+  *)
+    info "shell completion not wired (shell: ${SHELL_NAME:-unknown}; supported: bash, zsh)"
+    ;;
+esac
 
 echo ""
 echo "  ADM is installed. Start a new shell or run: . \"$RC\""

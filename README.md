@@ -13,7 +13,9 @@ that works everywhere.
 
 ## Install
 
-All four channels end with the same `adm` command on your `PATH`.
+Both channels end with the same `adm` command on your `PATH` — and neither
+needs Node.js. (ADM is no longer distributed via Homebrew or npm; an old npm
+install gets a migration note from `adm upgrade`.)
 
 ### macOS / Linux — curl (portable bundle, **no Node needed**)
 
@@ -32,24 +34,6 @@ irm https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/inst
 
 Installs to `%LOCALAPPDATA%\adm\{app,runtime}` + launcher `adm.cmd` in
 `%LOCALAPPDATA%\Microsoft\WindowsApps` (already on the user PATH).
-
-### Homebrew (macOS / Linux)
-
-```bash
-brew tap CrystalPlatforms/tap
-brew install CrystalPlatforms/tap/adm
-```
-
-The formula wraps the same portable bundle — no system Node required.
-
-### npm (Node.js ≥ 20 required)
-
-```bash
-npm install -g @crystalplatforms/adm
-```
-
-The npm channel needs a system Node ≥ 20 (`adm` reminds you how to fix it if
-you have an older one — or points you at the Node-free bundle above).
 
 ## Usage
 
@@ -92,8 +76,8 @@ adm update              # alias of `adm upgrade`
 On the bundle channel the swap is atomic: the new version is downloaded and
 checksum-verified **before** the old one is touched, the old app + runtime
 are backed up, and any failure rolls back — your previous install stays
-intact. On the npm channel ADM prints the `npm update -g` command instead of
-swapping itself.
+intact. An old install from npm is no longer self-updated: `adm upgrade`
+prints a migration note with the curl command to reinstall via the bundle.
 
 ### Automation (CI / agents)
 
@@ -192,11 +176,9 @@ plans/                   PRDs, roadmap
 1. `npm test` green + CI matrix green.
 2. Manual HITL pass on a fresh Node-less machine/container and on Windows —
    the owner signs the release off (results recorded in the release issue).
-3. Build bundles: `node scripts/build-bundle.js --all` → GitHub Release
-   (`adm-vX.Y.Z-<target>.tar.gz` + `.sha256` per target).
-4. `npm publish` (runs the test suite via `prepublishOnly`).
-5. Update the Homebrew tap (the formula lives in `scripts/homebrew/`,
-   stamped by `gen-formula.js`).
+3. Push the version tag (`vX.Y.Z`) — CI builds all 5 bundles
+   (`adm-vX.Y.Z-<target>.tar.gz` + `.sha256` per target) and publishes the
+   GitHub Release.
 
 ## License
 

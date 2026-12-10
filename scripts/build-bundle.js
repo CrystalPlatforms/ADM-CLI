@@ -102,7 +102,7 @@ async function extractRuntime(archive, dest, target) {
 function copyApp(staging, { version }) {
   const app = path.join(staging, 'app');
   fs.mkdirSync(app, { recursive: true });
-  for (const item of ['bin', 'src', 'package.json', 'package-lock.json']) {
+  for (const item of ['bin', 'src', 'scripts/completion', 'package.json', 'package-lock.json']) {
     const src = path.join(REPO, item);
     const dest = path.join(app, item);
     if (fs.statSync(src).isDirectory()) {

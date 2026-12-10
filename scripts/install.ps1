@@ -153,6 +153,8 @@ try {
     Ok "Added launcher dir to the user PATH"
   }
 
+  Info "Shell completion is skipped on Windows (no standard completion mechanism for cmd/PowerShell here)"
+
   Write-Host ""
   Write-Host "  ADM is installed. Open a NEW terminal, then run: adm help" -ForegroundColor White
   Write-Host ""

@@ -1,5 +1,5 @@
 #compdef adm
-# v0.3 CLI surface — src/commands.js is the source of truth
+# src/commands.js is the source of truth
 
 _adm() {
   local -a commands
@@ -10,6 +10,7 @@ _adm() {
     'feedback:Show how to report bugs and ideas'
     'config:Show ADM config and detected environment'
     'uninstall:Remove ADM data (~/.adm) and shell PATH entries'
+    'tools:Browse installed tools in a full-screen list'
     'upgrade:Self-update ADM (alias: update)'
     'dotfiles:Sync dotfiles from a git repo'
   )
@@ -49,4 +50,10 @@ _adm() {
   esac
 }
 
-_adm "$@"
+# Sourced from the rc (installer wiring): register the completion; fall back
+# to initializing the completion system first when the rc has none.
+if (( $+functions[compdef] )); then
+  compdef _adm adm
+else
+  autoload -Uz compinit && compinit && compdef _adm adm
+fi

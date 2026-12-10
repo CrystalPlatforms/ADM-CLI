@@ -18,8 +18,7 @@
   "files": [
     "bin/",
     "src/",
-    "scripts/completion/",
-    "scripts/install.js"
+    "scripts/completion/"
   ],
   "publishConfig": {
     "access": "public"

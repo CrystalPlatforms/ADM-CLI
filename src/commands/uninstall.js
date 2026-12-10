@@ -29,6 +29,11 @@ function cleanRcFile(rcPath) {
       if (lines[i + 1] && /^\s*export\s+PATH=/.test(lines[i + 1])) {
         i++;
         removed++;
+      // The completion line the installer appends after its marker too
+      // (`source .../scripts/completion/adm.bash` — v0.4.1 installer layout).
+      } else if (lines[i + 1] && /^\s*(source|\.)\s+.*completion/.test(lines[i + 1])) {
+        i++;
+        removed++;
       }
       continue;
     }
@@ -72,7 +77,8 @@ async function runUninstall({ log, err, configDir: cfgDir, home } = {}) {
     for (const rc of cleanedRcs) log(`Cleaned PATH entries from ~/${rc}`);
   }
 
-  log('ADM data removed. To uninstall the program itself, remove the npm package: npm rm -g @crystalplatforms/adm');
+  log('ADM data removed. To remove the launcher too, delete the file the installer');
+  log('wrote (~/.local/bin/adm on macOS/Linux — see the README for Windows).');
 
   // Persist the uninstall report (owner decision: all reports are saved) —
   // but the config dir is GONE by design, so the report lands in the OS

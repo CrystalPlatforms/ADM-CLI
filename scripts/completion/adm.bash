@@ -1,11 +1,11 @@
-# Bash completion for adm (v0.3 CLI surface — src/commands.js is the source of truth)
+# Bash completion for adm (src/commands.js is the source of truth)
 _adm_completion() {
   local cur prev
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-  local commands="help --help -h -v --version feedback config uninstall upgrade update dotfiles"
+  local commands="help --help -h -v --version feedback config uninstall tools upgrade update dotfiles"
 
   # Top-level completion
   if [[ ${COMP_CWORD} -eq 1 ]]; then
@@ -14,7 +14,7 @@ _adm_completion() {
   fi
 
   case "${COMP_WORDS[1]}" in
-    help|--help|-h|-v|--version|feedback|uninstall)
+    help|--help|-h|-v|--version|feedback|uninstall|tools)
       return 0
       ;;
     config)

@@ -7,7 +7,5 @@ plans/
 jest.config.js
 yarn.lock
 scripts/installer.sh
-scripts/homebrew/
-scripts/run-installers.js
 scripts/install.ps1
 *.tgz

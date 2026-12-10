@@ -8,7 +8,9 @@
 //
 // Install-channel detection:
 //   bundle (~/.adm/app/package.json exists) → self-swap (this module)
-//   npm (everything else)                   → print the `npm update -g` command
+//   npm (everything else)                   → migration note: ADM is no longer
+//                                             distributed via npm — reinstall
+//                                             via curl | sh (or irm | iex)
 //
 // Atomic swap (AC): download to a tmp dir → verify sha256 BEFORE touching the
 // install → back up the old app/runtime (rename) → move the new ones in → on
@@ -28,10 +30,11 @@ const { loader } = require('../setup/loader');
 const { saveReport } = require('../reports');
 
 const REPO = 'CrystalPlatforms/ADM-CLI';
-const NPM_PACKAGE = '@crystalplatforms/adm';
 const API_BASE = `https://api.github.com/repos/${REPO}`;
 const DOWNLOAD_BASE = `https://github.com/${REPO}/releases/download`;
 const USER_AGENT = 'adm-cli';
+const CURL_INSTALL = 'curl -fsSL https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/installer.sh | sh';
+const IRM_INSTALL = 'irm https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/install.ps1 | iex';
 
 // ── channel + paths ────────────────────────────────────────────────────
 
@@ -348,10 +351,18 @@ async function runUpgrade(argv = [], deps = {}) {
   // ── channel ──────────────────────────────────────────────────────────
   const { channel, admHome } = detectChannel({ env, home, platform, fs: fsMod, admHome: deps.admHome });
   if (channel === 'npm') {
-    log('ADM was installed via npm — npm handles the update.');
+    log('ADM was installed via npm.');
     log('');
-    log(`  npm update -g ${NPM_PACKAGE}`);
+    log('ADM is no longer distributed via npm — reinstall it from the portable');
+    log('bundle (no Node.js required):');
     log('');
+    log(`  ${CURL_INSTALL}`);
+    log('');
+    log('On Windows (PowerShell):');
+    log('');
+    log(`  ${IRM_INSTALL}`);
+    log('');
+    log('The npm package stays frozen; installing via the script above replaces it.');
     return 0;
   }
 
@@ -495,5 +506,6 @@ module.exports = {
   swapBundle,
   moveDir,
   REPO,
-  NPM_PACKAGE,
+  CURL_INSTALL,
+  IRM_INSTALL,
 };

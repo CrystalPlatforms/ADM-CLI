@@ -66,4 +66,36 @@ describe('runUninstall — idempotency contract', () => {
     expect(code).toBe(0);
     expect(fs.readFileSync(zshrc, 'utf8')).toBe(original);
   });
+
+  test('AC: completion entries (marker + source line) are removed from rc files', async () => {
+    const f = makeHomeFixture();
+    const zshrc = path.join(f.home, '.zshrc');
+    fs.writeFileSync(zshrc, [
+      'export EDITOR=vim',
+      '',
+      '# adm-cli completion',
+      'source "/home/x/.adm/app/scripts/completion/adm.zsh"',
+    ].join('\n'));
+
+    const code = await runUninstall({
+      configDir: path.join(f.home, '.adm'), home: f.home,
+      log: s => f.logs.push(s), err: s => f.errs.push(s),
+    });
+    expect(code).toBe(0);
+
+    const content = fs.readFileSync(zshrc, 'utf8');
+    expect(content).toContain('export EDITOR=vim');
+    expect(content).not.toContain('adm-cli completion');
+    expect(content).not.toContain('scripts/completion/adm.zsh');
+  });
+
+  test('AC: output never suggests npm (the npm channel is retired)', async () => {
+    const f = makeHomeFixture();
+    const code = await runUninstall({
+      configDir: path.join(f.home, '.adm'), home: f.home,
+      log: s => f.logs.push(s), err: s => f.errs.push(s),
+    });
+    expect(code).toBe(0);
+    expect(f.logs.join('\n')).not.toMatch(/npm/i);
+  });
 });

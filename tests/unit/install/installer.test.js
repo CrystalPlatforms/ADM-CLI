@@ -18,7 +18,17 @@ function hasSh() {
 const shAvailable = hasSh();
 const d = shAvailable && process.platform !== 'win32' ? describe : describe.skip;
 
-// Builds a minimal fixture bundle: adm/app/bin/adm + adm/runtime/bin/node.
+function hasBash() {
+  try {
+    return spawnSync('bash', ['-c', 'true'], { encoding: 'utf8' }).status === 0;
+  } catch {
+    return false;
+  }
+}
+
+// Builds a minimal fixture bundle: adm/app/bin/adm + adm/runtime/bin/node
+// (+ the REAL completion scripts from the repo — the installer wires them
+// into the rc, so the fixture must ship what the bundle ships).
 function makeBundle(dir) {
   const staging = path.join(dir, 'adm', 'app');
   fs.mkdirSync(path.join(staging, 'bin'), { recursive: true });
@@ -26,6 +36,11 @@ function makeBundle(dir) {
   fs.writeFileSync(path.join(staging, 'bin', 'adm'), 'console.log("fixture");\n', 'utf8');
   fs.writeFileSync(path.join(dir, 'adm', 'runtime', 'bin', 'node'), '#!/bin/sh\necho fake-node\n', 'utf8');
   fs.writeFileSync(path.join(dir, 'adm', 'launcher.sh'), '#!/bin/sh\nexec fake\n', 'utf8');
+  const completionRepo = path.join(__dirname, '..', '..', '..', 'scripts', 'completion');
+  const completionFixture = path.join(staging, 'scripts', 'completion');
+  fs.mkdirSync(completionFixture, { recursive: true });
+  fs.copyFileSync(path.join(completionRepo, 'adm.bash'), path.join(completionFixture, 'adm.bash'));
+  fs.copyFileSync(path.join(completionRepo, 'adm.zsh'), path.join(completionFixture, 'adm.zsh'));
   const bundle = path.join(dir, 'fixture.tar.gz');
   const tar = spawnSync('tar', ['czf', bundle, '-C', dir, 'adm'], { encoding: 'utf8' });
   if (tar.status !== 0) throw new Error(`fixture tar failed: ${tar.stderr}`);
@@ -130,5 +145,70 @@ d('installer.sh', () => {
     const r = runInstaller({ HOME: home, ADM_BUNDLE: path.join(work, 'nope.tar.gz') });
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain('ADM_BUNDLE not found');
+  });
+
+  // ── completion (v0.4.1, #46) ────────────────────────────────────────
+  test('AC: bash install wires completion into .bashrc (marker + source line)', () => {
+    const home = path.join(work, 'home');
+    fs.mkdirSync(home);
+    fs.writeFileSync(path.join(home, '.bashrc'), 'export EDITOR=vim\n'); // distro-default rc
+    const r = runInstaller({
+      HOME: home, ADM_BUNDLE: fixture.bundle, ADM_BUNDLE_SHA256: fixture.hash,
+      SHELL: '/bin/bash',
+    });
+    expect(r.status).toBe(0);
+    const rc = fs.readFileSync(path.join(home, '.bashrc'), 'utf8');
+    expect(rc).toContain('export EDITOR=vim');
+    expect(rc).toContain('# adm-cli completion');
+    expect(rc).toContain(`source "${path.join(home, '.adm', 'app', 'scripts', 'completion', 'adm.bash')}"`);
+    // exactly one completion marker
+    const markers = rc.split('\n').filter(l => l.includes('adm-cli completion')).length;
+    expect(markers).toBe(1);
+  });
+
+  test('AC: double install (bash) → completion wired once, no duplicates', () => {
+    const home = path.join(work, 'home');
+    fs.mkdirSync(home);
+    fs.writeFileSync(path.join(home, '.bashrc'), 'export EDITOR=vim\n');
+    const env = { HOME: home, ADM_BUNDLE: fixture.bundle, ADM_BUNDLE_SHA256: fixture.hash, SHELL: '/bin/bash' };
+    expect(runInstaller(env).status).toBe(0);
+    expect(runInstaller(env).status).toBe(0);
+    const rc = fs.readFileSync(path.join(home, '.bashrc'), 'utf8');
+    const markers = rc.split('\n').filter(l => l.includes('adm-cli completion')).length;
+    const sources = rc.split('\n').filter(l => l.includes('completion/adm.bash')).length;
+    expect(markers).toBe(1);
+    expect(sources).toBe(1);
+  });
+
+  test('unsupported shell → no completion lines anywhere', () => {
+    const home = path.join(work, 'home');
+    fs.mkdirSync(home);
+    const r = runInstaller({
+      HOME: home, ADM_BUNDLE: fixture.bundle, ADM_BUNDLE_SHA256: fixture.hash,
+      SHELL: '', // → rc default .profile, no completion
+    });
+    expect(r.status).toBe(0);
+    const rc = fs.readFileSync(path.join(home, '.profile'), 'utf8');
+    expect(rc).toContain('# adm-cli');
+    expect(rc).not.toContain('completion');
+  });
+
+  test('AC: completion is functional — bash completes `adm` after install', () => {
+    if (!hasBash()) return; // CI covers this in the debian container
+    const home = path.join(work, 'home');
+    fs.mkdirSync(home);
+    fs.writeFileSync(path.join(home, '.bashrc'), 'export EDITOR=vim\n');
+    const r = runInstaller({
+      HOME: home, ADM_BUNDLE: fixture.bundle, ADM_BUNDLE_SHA256: fixture.hash,
+      SHELL: '/bin/bash',
+    });
+    expect(r.status).toBe(0);
+    // interactive bash reads the fixture .bashrc → sources the completion →
+    // `complete -p adm` reports the registered completion function.
+    const bash = spawnSync('bash', ['-ic', 'complete -p adm'], {
+      encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, HOME: home },
+    });
+    expect(bash.stdout).toContain('_adm_completion');
   });
 });
