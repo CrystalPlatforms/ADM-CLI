@@ -45,8 +45,13 @@ git commit -m "New version: $ID version $VERSION"
 # shared history with the previous branch, so plain force is required).
 git push -u --force fork "$BRANCH" >/dev/null
 
-gh pr create -R "$UPSTREAM" \
-  --head "$FORK:$BRANCH" \
-  --title "New version: $ID version $VERSION" \
-  --body "Automated submission from the ADM release pipeline (scripts/winget). ADM is a portable developer-environment installer: the zip ships a private Node runtime and the portable command \`adm\` (see ${DEST}/)."
-echo "winget PR opened from $FORK:$BRANCH"
+# The PR persists across reruns of the same version — create only when absent.
+if gh pr view "$BRANCH" --repo "$UPSTREAM" --json number >/dev/null 2>&1; then
+  echo "PR already exists for $BRANCH — the branch update above refreshes it"
+else
+  gh pr create -R "$UPSTREAM" \
+    --head "$FORK:$BRANCH" \
+    --title "New version: $ID version $VERSION" \
+    --body "Automated submission from the ADM release pipeline (scripts/winget). ADM is a portable developer-environment installer: the zip ships a private Node runtime and the portable command \`adm\` (see ${DEST}/)."
+fi
+echo "winget submission complete ($FORK:$BRANCH)"
