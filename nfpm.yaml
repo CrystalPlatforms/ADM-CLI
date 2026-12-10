@@ -4,7 +4,7 @@
 # launcher goes to /usr/local/bin/adm. VERSION comes from the environment
 # (nfpm expands ${VERSION}); arch is overridden per matrix entry via -a.
 name: adm
-arch: "amd64"
+arch: "${ARCH}"
 platform: "linux"
 version: "${VERSION}"
 section: utils

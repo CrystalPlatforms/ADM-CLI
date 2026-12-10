@@ -193,8 +193,9 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           export VERSION
-          nfpm package -f nfpm.yaml -p deb -a ${{ matrix.arch }} -t "dist/adm_${VERSION}_${{ matrix.arch }}.deb"
-          nfpm package -f nfpm.yaml -p rpm -a ${{ matrix.arch }} -t "dist/adm-${VERSION}-${{ matrix.arch }}.rpm"
+          export ARCH="${{ matrix.arch }}"
+          nfpm package -f nfpm.yaml -p deb -t "dist/adm_${VERSION}_${{ matrix.arch }}.deb"
+          nfpm package -f nfpm.yaml -p rpm -t "dist/adm-${VERSION}-${{ matrix.arch }}.rpm"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-pkg-${{ matrix.arch }}
