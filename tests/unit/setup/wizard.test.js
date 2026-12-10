@@ -31,6 +31,16 @@ function fakePrompt(answers) {
 const fakeSpinner = () => ({ start() {}, succeed() {}, fail() {}, info() {}, stop() {} });
 const makeCfg = () => fs.mkdtempSync(path.join(os.tmpdir(), 'adm-wiz-'));
 
+// Deterministic manager availability (#43): without an injected probe the
+// wizard probes the REAL host PATH — tests must never depend on the machine
+// they run on (npm on ubuntu CI, winget on a dev Windows, nothing in a bare
+// container). Everything available = every install route is planned.
+const AVAILABILITY = () => ({
+  winget: true, choco: true, scoop: true, brew: true, apt: true, dnf: true,
+  pacman: true, zypper: true, apk: true, npm: true, pip: true, cargo: true,
+  go: true, gem: true, composer: true, dotnet: true,
+});
+
 // execFunc: `command -v tsc` (the TypeScript binary — see NPM_BINS) finds it;
 // everything else is missing. Installs succeed unless the tool is esbuild
 // (simulated network failure).
@@ -60,6 +70,7 @@ describe('wizard — categories screen', () => {
       checkbox,
       spinnerFactory: fakeSpinner,
       execFunc: fakeExec(),
+      probeManagers: AVAILABILITY,
       configDir: makeCfg(),
     });
     const catQ = checkbox.prompts.find(p => p.name === 'categories');
@@ -81,6 +92,7 @@ describe('wizard — categories screen', () => {
       checkbox,
       spinnerFactory: fakeSpinner,
       execFunc: fakeExec(),
+      probeManagers: AVAILABILITY,
       configDir: makeCfg(),
     });
     expect(code).toBe(0);
@@ -103,6 +115,7 @@ describe('wizard — categories screen', () => {
       checkbox,
       spinnerFactory: fakeSpinner,
       execFunc: fakeExec(),
+      probeManagers: AVAILABILITY,
       configDir: makeCfg(),
     });
     expect(code).toBe(0);
@@ -174,6 +187,7 @@ describe('wizard — full simulated-TTY flow', () => {
       checkbox,
       spinnerFactory: text => { const s = fakeSpinner(); spinners.push(text); return s; },
       execFunc: fakeExec(),
+      probeManagers: AVAILABILITY,
       configDir,
     });
 
@@ -203,6 +217,7 @@ describe('wizard — full simulated-TTY flow', () => {
       checkbox,
       spinnerFactory: fakeSpinner,
       execFunc: fakeExec(),
+      probeManagers: AVAILABILITY,
       configDir: makeCfg(),
     });
     expect(code).toBe(0);
@@ -224,6 +239,7 @@ describe('wizard — full simulated-TTY flow', () => {
       checkbox,
       spinnerFactory: fakeSpinner,
       execFunc: fakeExec(),
+      probeManagers: AVAILABILITY,
       configDir,
     });
     // install happened…
@@ -243,6 +259,7 @@ describe('wizard — full simulated-TTY flow', () => {
       checkbox,
       spinnerFactory: fakeSpinner,
       execFunc: fakeExec(),
+      probeManagers: AVAILABILITY,
       configDir,
     });
     expect(code).toBe(0);
@@ -268,6 +285,7 @@ describe('wizard — full simulated-TTY flow', () => {
       checkbox,
       spinnerFactory: fakeSpinner,
       execFunc: fakeExec(),
+      probeManagers: AVAILABILITY,
       configDir: makeCfg(),
     });
     expect(code).toBe(0);
@@ -360,6 +378,7 @@ describe('wizard — full simulated-TTY flow', () => {
       checkbox,
       spinnerFactory: fakeSpinner,
       execFunc: fakeExec(),
+      probeManagers: AVAILABILITY,
       configDir: makeCfg(),
     });
     expect(code).toBe(0);
@@ -379,6 +398,7 @@ describe('wizard — full simulated-TTY flow', () => {
       checkbox,
       spinnerFactory: fakeSpinner,
       execFunc: fakeExec(),
+      probeManagers: AVAILABILITY,
       configDir: makeCfg(),
     });
     expect(code).toBe(0);

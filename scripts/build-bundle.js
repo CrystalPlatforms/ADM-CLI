@@ -74,8 +74,12 @@ async function extractRuntime(archive, dest, target) {
   fs.mkdirSync(dest, { recursive: true });
   if (archive.endsWith('.zip')) {
     if (process.platform === 'win32') {
+      // .NET directly — Expand-Archive (Microsoft.PowerShell.Archive 1.0.1.0)
+      // calls a 3-arg ZipFile.ExtractToDirectory overload that older .NET
+      // Framework builds lack (#48): it dies silently and the bundle ships
+      // with an EMPTY runtime. The 2-arg overload exists everywhere.
       execFileSync('powershell', ['-NoProfile', '-Command',
-        `Expand-Archive -Force -LiteralPath '${archive}' -DestinationPath '${dest}'`], { stdio: 'inherit' });
+        `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${archive}', '${dest}')`], { stdio: 'inherit' });
     } else {
       execFileSync('python3', ['-m', 'zipfile', '-e', archive, dest], { stdio: 'inherit' });
     }
@@ -96,6 +100,15 @@ async function extractRuntime(archive, dest, target) {
       fs.renameSync(path.join(inner, name), path.join(dest, name));
     }
     fs.rmdirSync(inner);
+  }
+  // Guard (#48): a failed extraction must fail the BUILD, not ship an empty
+  // runtime (the installers only check adm/app — an empty runtime surfaces
+  // as a broken launcher on the user's machine).
+  const runtimeBin = target === 'win32-x64' ? 'node.exe' : path.join('bin', 'node');
+  try {
+    fs.accessSync(path.join(dest, runtimeBin));
+  } catch {
+    throw new Error(`runtime extraction produced no ${runtimeBin} — aborting instead of packing an empty runtime (#48)`);
   }
 }
 

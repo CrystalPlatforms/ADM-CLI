@@ -66,6 +66,7 @@ function probeManagers(opts = {}) {
     platform,
     statSync: opts.statSync,
     accessSync: opts.accessSync,
+    readdirSync: opts.readdirSync,
   };
   const availability = {};
   for (const m of managerCandidates(platform, opts.distroManager)) {

@@ -102,6 +102,9 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           rm -rf "$RUNNER_TEMP/comphome" && mkdir -p "$RUNNER_TEMP/comphome"
+          # distro-default rc: a fresh HOME has no .bashrc — the installer would
+          # fall back to .bash_profile and our grep below would miss it
+          printf 'export EDITOR=vim\n' > "$RUNNER_TEMP/comphome/.bashrc"
           docker run --rm -v "$PWD:/w" -v "$RUNNER_TEMP/comphome:/home/comp" -e HOME=/home/comp -e SHELL=/bin/bash \
             -e ADM_BUNDLE=/w/dist/adm-v$VERSION-linux-x64.tar.gz \
             debian:bookworm-slim sh /w/scripts/installer.sh >/dev/null

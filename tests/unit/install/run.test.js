@@ -65,6 +65,7 @@ describe('runInstall', () => {
       err: () => {},
       execFunc,
       platform: 'linux',
+      probeManagers: () => ({ apt: true, npm: true }), // deterministic availability (#43) — no host dependence
       configDir: '/tmp/adm-run-test-unused',
     });
     expect(code).toBe(0);

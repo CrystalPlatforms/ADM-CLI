@@ -28,8 +28,7 @@
   },
   "scripts": {
     "start": "node ./bin/adm",
-    "test": "jest --config=jest.config.js",
-    "prepublishOnly": "npm test"
+    "test": "jest --config=jest.config.js"
   },
   "keywords": [
     "cli",

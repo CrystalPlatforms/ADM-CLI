@@ -12,10 +12,12 @@ const { detectEnvironment } = require('../../../src/platform');
 // per platforma".
 
 // Fake fs for the PATH walk: exactly the given absolute paths "exist".
+// POSIX-normalized: binaryAvailable builds candidates with the SIMULATED
+// platform's separator (win32 sims on any host produce `\` joins).
 function fakeFs(existing) {
   const set = new Set(existing);
   return {
-    statSync: p => { if (!set.has(String(p))) throw new Error('ENOENT'); },
+    statSync: p => { if (!set.has(String(p).replace(/\\/g, '/'))) throw new Error('ENOENT'); },
     accessSync: () => {},
   };
 }
@@ -133,13 +135,38 @@ describe('probeManagers — mocked PATH walk (real availability check)', () => {
     expect(availability.gem).toBe(true);
     expect(availability.composer).toBe(true);
     expect(availability.dotnet).toBe(true);
-    expect(binaryAvailable('npm', { env: { PATH: '/opt/bin' }, ...fakeFs(existing) })).toBe(true);
+    expect(binaryAvailable('npm', { platform: 'linux', env: { PATH: '/opt/bin' }, ...fakeFs(existing) })).toBe(true);
     expect(ECOSYSTEM_BINS.pip).toContain('pip3');
   });
 
   test('ecosystems: false → system managers only', () => {
     const availability = probeManagers({ platform: 'darwin', env: { PATH: '' }, ecosystems: false });
     expect(availability).toEqual({ brew: false });
+  });
+
+  test('win32: winget as an app-execution alias (stat-blind reparse point) is found via the WindowsApps listing', () => {
+    const winDir = 'C:\\Users\\x\\AppData\\Local\\Microsoft\\WindowsApps';
+    const availability = probeManagers({
+      platform: 'win32',
+      env: { PATH: `${winDir};C:\\Windows\\System32` },
+      statSync: () => { throw new Error('ENOENT'); }, // fs.stat is blind to APPEXECLINK aliases
+      accessSync: () => {},
+      readdirSync: d => (d === winDir ? ['winget.exe', 'bash.exe'] : []),
+    });
+    expect(availability.winget).toBe(true);
+    expect(availability.choco).toBe(false);
+    expect(availability.scoop).toBe(false);
+  });
+
+  test('binaryAvailable follows the simulated platform separator (linux sim on a win32 host)', () => {
+    const existing = ['/opt/bin/apt-get'];
+    const found = binaryAvailable('apt-get', {
+      platform: 'linux',
+      env: { PATH: '/opt/bin' },
+      statSync: p => { if (!existing.includes(String(p))) throw new Error('ENOENT'); },
+      accessSync: () => {},
+    });
+    expect(found).toBe(true);
   });
 });
 
