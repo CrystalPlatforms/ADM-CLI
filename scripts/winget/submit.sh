@@ -33,13 +33,16 @@ git remote add fork "https://github.com/$FORK/winget-pkgs.git"
 git config user.name "$(git log -1 --format='%an')"
 git config user.email "$(git log -1 --format='%ae')"
 
-DEST="manifest/CrystalPlatforms/ADM/$VERSION"
+# winget-pkgs layout: manifests/<first-letter-lowercase>/<Publisher>/<App>/<version>/
+DEST="manifests/c/CrystalPlatforms/ADM/$VERSION"
 mkdir -p "$DEST"
 cp "$MANIFEST_DIR"/*.yaml "$DEST/"
 git checkout -b "$BRANCH"
 git add "$DEST"
 git commit -m "New version: $ID version $VERSION"
-git push -u fork "$BRANCH" >/dev/null
+# --force-with-lease: the pipeline owns this branch; a rerun for the same
+# version rebuilds it (fixing a wrong-path submission is a legitimate rerun).
+git push -u --force-with-lease fork "$BRANCH" >/dev/null
 
 gh pr create -R "$UPSTREAM" \
   --head "$FORK:$BRANCH" \
