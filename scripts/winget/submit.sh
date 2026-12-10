@@ -40,9 +40,10 @@ cp "$MANIFEST_DIR"/*.yaml "$DEST/"
 git checkout -b "$BRANCH"
 git add "$DEST"
 git commit -m "New version: $ID version $VERSION"
-# --force-with-lease: the pipeline owns this branch; a rerun for the same
-# version rebuilds it (fixing a wrong-path submission is a legitimate rerun).
-git push -u --force-with-lease fork "$BRANCH" >/dev/null
+# --force: this pipeline is the sole owner of the branch; a rerun for the
+# same version rebuilds it from scratch (upstream clone + fresh commit has no
+# shared history with the previous branch, so plain force is required).
+git push -u --force fork "$BRANCH" >/dev/null
 
 gh pr create -R "$UPSTREAM" \
   --head "$FORK:$BRANCH" \
