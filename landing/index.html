@@ -482,7 +482,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         <h2>Speaks your system’s dialect</h2>
       </div>
-      <p>ADM detects the OS, distribution, package manager, architecture and shell, then installs each tool through the right channel for that combination. The same command covers macOS, Linux and Windows.</p>
+      <p>ADM detects the OS, distribution, package manager, architecture and shell, then installs each tool through the right channel for that combination. A missing manager is not a dead end: ADM asks once — “yarn requires npm, install it?” — and orders the installs correctly. It never installs a manager without your per-run say-so.</p>
     </div>
     <div class="feature reveal">
       <div class="feature-head">
@@ -496,7 +496,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16"/><path d="M9 12h11"/></svg>
         <h2>No Node.js needed</h2>
       </div>
-      <p>The recommended install is a portable bundle that carries its own private Node runtime inside <code>~/.adm</code>. A fresh machine needs nothing but curl. Homebrew and npm channels exist too, for machines that already have a story.</p>
+      <p>The recommended install is a portable bundle that carries its own private Node runtime inside <code>~/.adm</code>. A fresh machine needs nothing but curl. The same bundle also ships as native <code>.deb</code> / <code>.rpm</code> packages, and a winget listing is on the way.</p>
     </div>
     <div class="feature reveal">
       <div class="feature-head">
@@ -517,7 +517,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
         <h2><code>adm tools</code>, the inventory</h2>
       </div>
-      <p>A full-screen TUI listing what is installed across the package managers it knows about. Fuzzy search narrows the list, a side panel shows tool details, and keys rescan, reinstall or reveal where a tool came from.</p>
+      <p>A full-screen TUI listing what is installed across the package managers it knows about. Fuzzy search narrows the list, a side panel shows tool details, and keys rescan, reinstall or reveal where a tool came from. Want one tool without the wizard? <code>adm tools install git</code>.</p>
     </div>
     <div class="feature reveal">
       <div class="feature-head">
@@ -547,7 +547,7 @@
         </div>
         <pre><span class="prompt" aria-hidden="true">$ </span><code>curl -fsSL https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/installer.sh | sh</code></pre>
       </div>
-      <p class="note">Look before you leap: append <code>-- --dry-run</code> to preview what it would do. Full details in the <a href="https://github.com/CrystalPlatforms/ADM-CLI#install" target="_blank" rel="noopener">README</a>.</p>
+      <p class="note">Look before you leap: append <code>-- --dry-run</code> to preview what it would do. Tab completion for bash, zsh, fish and PowerShell is wired automatically — and removed again by <code>adm uninstall</code>. Full details in the <a href="https://github.com/CrystalPlatforms/ADM-CLI#install" target="_blank" rel="noopener">README</a>.</p>
     </div>
   </section>
 
@@ -562,32 +562,31 @@
         </div>
         <pre><code>irm https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/install.ps1 | iex</code></pre>
       </div>
-      <p class="note">Same bundle, same private Node. The launcher lands in a folder that is already on your user PATH.</p>
+      <p class="note">Same bundle, same private Node. The <code>adm.exe</code> launcher lands in a folder that is already on your user PATH, and Tab completion is wired for PowerShell automatically.</p>
     </div>
     <div class="channel reveal">
-      <h3>Homebrew</h3>
+      <h3>Linux · .deb / .rpm</h3>
       <div class="terminal">
         <div class="terminal-bar">
           <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
           <span class="term-title">sh</span>
-          <button class="copy-btn" type="button" data-copy aria-label="Copy the Homebrew install commands">Copy</button>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy the Debian install command">Copy</button>
         </div>
-        <pre><code>brew tap CrystalPlatforms/tap
-brew install CrystalPlatforms/tap/adm</code></pre>
+        <pre><code>sudo dpkg -i adm_0.4.2_amd64.deb</code></pre>
       </div>
-      <p class="note">The formula wraps the portable bundle, so no system Node is required here either.</p>
+      <p class="note">The same portable bundle, packaged under <code>/opt/adm</code> with a launcher in <code>/usr/local/bin/adm</code> — every release ships <code>.deb</code> and <code>.rpm</code> for amd64 and arm64 on the <a href="https://github.com/CrystalPlatforms/ADM-CLI/releases" target="_blank" rel="noopener">Releases</a> page.</p>
     </div>
     <div class="channel reveal">
-      <h3>npm</h3>
+      <h3>winget · coming soon</h3>
       <div class="terminal">
         <div class="terminal-bar">
           <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
-          <span class="term-title">sh</span>
-          <button class="copy-btn" type="button" data-copy aria-label="Copy the npm install command">Copy</button>
+          <span class="term-title">PowerShell</span>
+          <button class="copy-btn" type="button" data-copy aria-label="Copy the winget install command">Copy</button>
         </div>
-        <pre><code>npm install -g @crystalplatforms/adm</code></pre>
+        <pre><code>winget install CrystalPlatforms.ADM</code></pre>
       </div>
-      <p class="note">For machines with Node.js 20 or newer already installed. Older Node gets a clear pointer back to the bundle.</p>
+      <p class="note">Manifests are generated and submitted to <code>microsoft/winget-pkgs</code> automatically with every release — the listing goes live once that first PR lands.</p>
     </div>
   </section>
 
@@ -599,17 +598,21 @@ brew install CrystalPlatforms/tap/adm</code></pre>
         <span class="version">v0.3.0</span>
         <span class="what"><strong>adm upgrade</strong> with sha256 verification, atomic swap and rollback; the wizard gains reinstall/retry and a cached report.</span>
       </div>
-      <div class="timeline-item now">
+      <div class="timeline-item">
         <span class="version">v0.4.0</span>
         <span class="what"><strong>adm tools</strong>: a full-screen TUI inventory from three package-manager sources, parallel scan, side panel and a fuzzy search bar.</span>
+      </div>
+      <div class="timeline-item now">
+        <span class="version">v0.4.1–.2</span>
+        <span class="what">The fresh-machine story, end to end: <strong>manager detection and consent</strong> instead of assumptions, one installer story (<code>curl | sh</code> / <code>irm | iex</code>), Tab completion wired by the installers, <code>adm tools install</code>, native <code>.deb</code>/<code>.rpm</code> and an automated winget pipeline.</span>
       </div>
       <div class="timeline-item next">
         <span class="version">v0.5.0</span>
         <span class="what"><strong>adm doctor</strong>: read-only diagnostics of the installation and environment, from broken bins to PATH leftovers.</span>
       </div>
       <div class="timeline-item next">
-        <span class="version">next</span>
-        <span class="what">A revamped installation flow, end to end.</span>
+        <span class="version">later</span>
+        <span class="what">The winget listing goes live, native packages for more distros.</span>
       </div>
     </div>
   </section>
