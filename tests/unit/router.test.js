@@ -114,6 +114,30 @@ describe('route — tools (#36 phase 1)', () => {
     expect(code).toBe(1);
     expect(tools).not.toHaveBeenCalled();
     expect(d.calls.err.join('\n')).toContain('"tools" takes no arguments');
+    expect(d.calls.err.join('\n')).toContain('adm tools install');
+  });
+});
+
+describe('route — tools install (direct single-tool install)', () => {
+  test('missing id → usage error naming the exact form', async () => {
+    const d = sink();
+    const code = await route(['tools', 'install'], d);
+    expect(code).toBe(1);
+    expect(d.calls.err.join('\n')).toContain('Usage: adm tools install <tool-id>');
+  });
+
+  test('more than one id → same usage error', async () => {
+    const d = sink();
+    const code = await route(['tools', 'install', 'git', 'jq'], d);
+    expect(code).toBe(1);
+    expect(d.calls.err.join('\n')).toContain('Usage: adm tools install <tool-id>');
+  });
+
+  test('unknown id → the catalog guard fires before anything executes', async () => {
+    const d = sink();
+    const code = await route(['tools', 'install', 'nonesuch'], d);
+    expect(code).toBe(1);
+    expect(d.calls.err.join('\n')).toContain('Unknown tool id');
   });
 });
 

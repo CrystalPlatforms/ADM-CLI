@@ -14,7 +14,13 @@ _adm_completion() {
   fi
 
   case "${COMP_WORDS[1]}" in
-    help|--help|-h|-v|--version|feedback|uninstall|tools)
+    help|--help|-h|-v|--version|feedback|uninstall)
+      return 0
+      ;;
+    tools)
+      if [[ ${COMP_CWORD} -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "install" -- ${cur}) )
+      fi
       return 0
       ;;
     config)

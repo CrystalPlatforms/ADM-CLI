@@ -1,0 +1,27 @@
+# linux packages (.deb/.rpm) wrapping the portable bundle (C-proposal).
+# Built by the `linux-packages` CI job on version tags: the linux bundle is
+# unpacked to ./opt/adm (full portable layout: app + private Node) and a
+# launcher goes to /usr/local/bin/adm. VERSION comes from the environment
+# (nfpm expands ${VERSION}); arch is overridden per matrix entry via -a.
+name: adm
+arch: "amd64"
+platform: "linux"
+version: "${VERSION}"
+section: utils
+priority: optional
+maintainer: MrCrystal2 <MrCrystal2@users.noreply.github.com>
+description: |-
+  ADM sets up a fresh developer machine in minutes: pick tool categories in an
+  interactive wizard and it installs each tool the right way for the detected
+  OS, package manager, architecture and shell. Ships its own private Node
+  runtime - no system Node needed.
+homepage: https://github.com/CrystalPlatforms/ADM-CLI
+license: MIT
+contents:
+  - src: ./opt/adm/
+    dst: /opt/adm
+  - src: ./adm-launcher.sh
+    dst: /usr/local/bin/adm
+    type: file
+    file_info:
+      mode: 0755

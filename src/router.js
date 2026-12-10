@@ -103,9 +103,18 @@ function route(argv, deps = {}) {
     return runUpgrade(rest, { log, err });
   }
 
-  // ── tools TUI (#36, phase 1 tracer) ─────────────────────────
+  // ── tools (#36 TUI · direct install) ─────────────────────────
   if (head === 'tools') {
-    if (rest.length > 0) return usageError(`"tools" takes no arguments, got: ${rest.join(' ')}`, err);
+    // `adm tools install <id>` — one tool, no prompts: the same engine the
+    // ADM_TOOLS automation path uses (C-proposal). The TUI stays arg-free.
+    if (rest[0] === 'install') {
+      const id = rest.slice(1);
+      if (id.length !== 1) {
+        return usageError('Usage: adm tools install <tool-id> — e.g. adm tools install git', err);
+      }
+      return runInstall(id[0], { log, err });
+    }
+    if (rest.length > 0) return usageError(`"tools" takes no arguments (for a direct install: adm tools install <tool-id>), got: ${rest.join(' ')}`, err);
     // TTY guard (#26 pattern): the TUI must never hang a non-interactive stdin.
     if (!tty) {
       err('adm tools needs a terminal for interactive mode.');

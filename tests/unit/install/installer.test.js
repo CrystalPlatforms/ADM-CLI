@@ -39,8 +39,9 @@ function makeBundle(dir) {
   const completionRepo = path.join(__dirname, '..', '..', '..', 'scripts', 'completion');
   const completionFixture = path.join(staging, 'scripts', 'completion');
   fs.mkdirSync(completionFixture, { recursive: true });
-  fs.copyFileSync(path.join(completionRepo, 'adm.bash'), path.join(completionFixture, 'adm.bash'));
-  fs.copyFileSync(path.join(completionRepo, 'adm.zsh'), path.join(completionFixture, 'adm.zsh'));
+  for (const f of ['adm.bash', 'adm.zsh', 'adm.fish', 'adm.ps1']) {
+    fs.copyFileSync(path.join(completionRepo, f), path.join(completionFixture, f));
+  }
   const bundle = path.join(dir, 'fixture.tar.gz');
   const tar = spawnSync('tar', ['czf', bundle, '-C', dir, 'adm'], { encoding: 'utf8' });
   if (tar.status !== 0) throw new Error(`fixture tar failed: ${tar.stderr}`);
@@ -191,6 +192,33 @@ d('installer.sh', () => {
     const rc = fs.readFileSync(path.join(home, '.profile'), 'utf8');
     expect(rc).toContain('# adm-cli');
     expect(rc).not.toContain('completion');
+  });
+
+  test('fish install wires PATH (fish_add_path) + completion into config.fish', () => {
+    const home = path.join(work, 'home');
+    fs.mkdirSync(home);
+    const r = runInstaller({
+      HOME: home, ADM_BUNDLE: fixture.bundle, ADM_BUNDLE_SHA256: fixture.hash,
+      SHELL: '/usr/bin/fish',
+    });
+    expect(r.status).toBe(0);
+    const rc = fs.readFileSync(path.join(home, '.config', 'fish', 'config.fish'), 'utf8');
+    expect(rc).toContain('# adm-cli');
+    // fish speaks its own PATH syntax — a POSIX export would break the rc
+    expect(rc).toContain('fish_add_path "$HOME/.local/bin"');
+    expect(rc).not.toMatch(/export\s+PATH=/);
+    expect(rc).toContain('# adm-cli completion');
+    expect(rc).toContain(`source "${path.join(home, '.adm', 'app', 'scripts', 'completion', 'adm.fish')}"`);
+    // double install → still exactly one completion marker
+    const r2 = runInstaller({
+      HOME: home, ADM_BUNDLE: fixture.bundle, ADM_BUNDLE_SHA256: fixture.hash,
+      SHELL: '/usr/bin/fish',
+    });
+    expect(r2.status).toBe(0);
+    const markers = rc.split('\n').filter(l => l.includes('adm-cli completion')).length;
+    const rc2 = fs.readFileSync(path.join(home, '.config', 'fish', 'config.fish'), 'utf8');
+    expect(rc2.split('\n').filter(l => l.includes('adm-cli completion')).length).toBe(1);
+    expect(markers).toBe(1);
   });
 
   test('AC: completion is functional — bash completes `adm` after install', () => {

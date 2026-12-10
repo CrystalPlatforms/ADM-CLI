@@ -14,8 +14,8 @@
 #   5. installs the launcher to ~/.local/bin/adm  (ADM_BIN_DIR overrides)
 #   6. adds one PATH entry to the current shell's rc (marker-managed,
 #      idempotent — running twice leaves zero duplicates)
-#   7. adds one completion entry (bash/zsh) to the same rc (marker-managed,
-#      idempotent — removed again by `adm uninstall`)
+#   7. adds one completion entry (bash/zsh/fish) to the same rc
+#      (marker-managed, idempotent — removed again by `adm uninstall`)
 #
 # No sudo, no system Node. Env overrides: ADM_VERSION, ADM_BUNDLE,
 # ADM_BUNDLE_SHA256, ADM_HOME, ADM_BIN_DIR, ADM_DRY_RUN=1.
@@ -180,18 +180,27 @@ case "$SHELL_NAME" in
     [ -f "$RC" ] || RC="$HOME/.bash_profile"
     ;;
   zsh) RC="$HOME/.zshrc" ;;
+  fish)
+    RC="$HOME/.config/fish/config.fish"
+    mkdir -p "$(dirname "$RC")"
+    ;;
 esac
 step "ensuring PATH entry ($BIN_DIR) in $RC"
 if [ -f "$RC" ] && grep -q '.local/bin' "$RC" 2>/dev/null; then
   ok "PATH already contains $BIN_DIR — nothing to add"
 else
-  printf '\n# adm-cli\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$RC"
+  # fish speaks its own PATH syntax; POSIX export breaks a fish rc.
+  if [ "$SHELL_NAME" = "fish" ]; then
+    printf '\n# adm-cli\nfish_add_path "$HOME/.local/bin"\n' >> "$RC"
+  else
+    printf '\n# adm-cli\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$RC"
+  fi
   ok "added one PATH entry to $RC (marker: # adm-cli)"
 fi
 
-# ── 7. completion entry in the same rc (bash/zsh, idempotent) ──────
+# ── 7. completion entry in the same rc (bash/zsh/fish, idempotent) ─
 case "$SHELL_NAME" in
-  bash|zsh)
+  bash|zsh|fish)
     COMP_FILE="$PREFIX/app/scripts/completion/adm.$SHELL_NAME"
     if [ -f "$COMP_FILE" ]; then
       step "ensuring completion entry in $RC"
@@ -206,7 +215,7 @@ case "$SHELL_NAME" in
     fi
     ;;
   *)
-    info "shell completion not wired (shell: ${SHELL_NAME:-unknown}; supported: bash, zsh)"
+    info "shell completion not wired (shell: ${SHELL_NAME:-unknown}; supported: bash, zsh, fish)"
     ;;
 esac
 

@@ -24,7 +24,8 @@ curl -fsSL https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scrip
 ```
 
 Installs to `~/.adm/{app,runtime}` (private Node) + launcher `~/.local/bin/adm`,
-and adds one marker-managed PATH entry (`# adm-cli`) to your shell rc. No sudo.
+adds one marker-managed PATH entry (`# adm-cli`) and Tab completion
+(bash/zsh/fish, marker `# adm-cli completion`) to your shell rc. No sudo.
 
 ### Windows — PowerShell (portable bundle, **no Node needed**)
 
@@ -32,8 +33,20 @@ and adds one marker-managed PATH entry (`# adm-cli`) to your shell rc. No sudo.
 irm https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/install.ps1 | iex
 ```
 
-Installs to `%LOCALAPPDATA%\adm\{app,runtime}` + launcher `adm.cmd` in
-`%LOCALAPPDATA%\Microsoft\WindowsApps` (already on the user PATH).
+Installs to `%LOCALAPPDATA%\adm\{app,runtime}` + launcher `adm.exe` in
+`%LOCALAPPDATA%\Microsoft\WindowsApps` (already on the user PATH). Tab
+completion is wired for PowerShell automatically; cmd has no completion
+mechanism.
+
+### Other channels (experimental)
+
+- **winget**: manifests are submitted per release to
+  [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs)
+  (id: `CrystalPlatforms.ADM`) — install with
+  `winget install CrystalPlatforms.ADM` once the PR is merged.
+- **.deb / .rpm**: every release also ships native linux packages
+  (`adm_<version>_<arch>.deb` / `.rpm` in the GitHub Release) wrapping the
+  same portable bundle under `/opt/adm`.
 
 ## Usage
 
@@ -45,6 +58,8 @@ adm config [--json]     # config dir + detected environment (machine-readable wi
 adm dotfiles sync       # sync dotfiles from a git repo into your home dir
 adm upgrade             # self-update (see below)
 adm uninstall           # remove ~/.adm and the shell PATH entries
+adm tools               # browse installed tools in a full-screen list
+adm tools install git   # one tool, no prompts (same engine as the wizard)
 adm feedback            # how to report bugs and ideas
 ```
 
@@ -115,6 +130,8 @@ PowerShell: `$env:ADM_TOOLS="typescript,node"; adm` (then
 | `feedback` | | | Show how to report bugs and ideas |
 | `config` | | `--json` | Show ADM config and detected environment |
 | `uninstall` | | | Remove ADM data (`~/.adm`) and shell PATH entries |
+| `tools` | | | Browse installed tools in a full-screen list |
+| `tools install <id>` | | | Install one tool non-interactively (no prompts) |
 | `upgrade` | `update` | `--check`, `--dry-run` | Self-update with sha256 verification and rollback |
 | `dotfiles sync` | | `--repo <url>`, `--copy`, `--only <name,name>` | Sync dotfiles from a git repo |
 
@@ -166,7 +183,10 @@ scripts/
 ├── installer.sh         POSIX installer (portable bundle)
 ├── install.ps1          Windows installer (portable bundle)
 ├── build-bundle.js      build the release bundles (app + private Node)
-└── completion/          bash + zsh completion
+├── launcher/            Windows exe shim (adm.cs source + compiled adm.exe)
+├── winget/              winget manifest generator + winget-pkgs PR submitter
+└── completion/          bash + zsh + fish + PowerShell completion
+nfpm.yaml                linux package config (.deb/.rpm, CI-built)
 tests/unit/              jest suites (fixtures only — no production calls)
 plans/                   PRDs, roadmap
 ```

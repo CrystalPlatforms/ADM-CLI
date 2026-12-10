@@ -28,6 +28,13 @@ _adm() {
         config)
           _arguments '--json[Machine-readable output]'
           ;;
+        tools)
+          local -a tools_subs
+          tools_subs=('install:Non-interactive install of a single tool')
+          if (( CURRENT == 2 )); then
+            _describe 'subcommand' tools_subs
+          fi
+          ;;
         upgrade|update)
           _arguments \
             '--check[Only check whether a newer version exists]' \

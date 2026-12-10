@@ -89,6 +89,57 @@ describe('runUninstall — idempotency contract', () => {
     expect(content).not.toContain('scripts/completion/adm.zsh');
   });
 
+  test('win32: PowerShell profiles wired by install.ps1 are cleaned with the marker', async () => {
+    const f = makeHomeFixture();
+    const profile = path.join(f.home, 'Documents', 'WindowsPowerShell', 'Microsoft.PowerShellProfile.ps1');
+    fs.mkdirSync(path.dirname(profile), { recursive: true });
+    fs.writeFileSync(profile, [
+      'Set-Alias ll Get-ChildItem',
+      '',
+      '# adm-cli completion',
+      '. "C:\\Users\\x\\AppData\\Local\\adm\\app\\scripts\\completion\\adm.ps1"',
+    ].join('\n'));
+
+    const code = await runUninstall({
+      configDir: path.join(f.home, '.adm'), home: f.home,
+      log: s => f.logs.push(s), err: s => f.errs.push(s),
+      platform: 'win32',
+    });
+    expect(code).toBe(0);
+
+    const content = fs.readFileSync(profile, 'utf8');
+    expect(content).toContain('Set-Alias ll Get-ChildItem');
+    expect(content).not.toContain('adm-cli completion');
+    expect(content).not.toContain('completion\\adm.ps1');
+    expect(f.logs.join('\n')).toContain('WindowsPowerShell');
+  });
+
+  test('fish rc: the fish_add_path PATH line is removed with its marker', async () => {
+    const f = makeHomeFixture();
+    const config = path.join(f.home, '.config', 'fish', 'config.fish');
+    fs.mkdirSync(path.dirname(config), { recursive: true });
+    fs.writeFileSync(config, [
+      'set -gx EDITOR vim',
+      '',
+      '# adm-cli',
+      'fish_add_path "$HOME/.local/bin"',
+      '',
+      '# adm-cli completion',
+      'source "/home/x/.adm/app/scripts/completion/adm.fish"',
+    ].join('\n'));
+
+    const code = await runUninstall({
+      configDir: path.join(f.home, '.adm'), home: f.home,
+      log: s => f.logs.push(s), err: s => f.errs.push(s),
+    });
+    expect(code).toBe(0);
+
+    const content = fs.readFileSync(config, 'utf8');
+    expect(content).toContain('set -gx EDITOR vim');
+    expect(content).not.toContain('adm-cli');
+    expect(content).not.toContain('fish_add_path');
+  });
+
   test('AC: output never suggests npm (the npm channel is retired)', async () => {
     const f = makeHomeFixture();
     const code = await runUninstall({

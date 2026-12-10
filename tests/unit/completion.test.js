@@ -8,6 +8,8 @@ const { COMMANDS } = require('../../src/commands');
 const COMPLETION_DIR = path.join(__dirname, '..', '..', 'scripts', 'completion');
 const BASH = fs.readFileSync(path.join(COMPLETION_DIR, 'adm.bash'), 'utf8');
 const ZSH = fs.readFileSync(path.join(COMPLETION_DIR, 'adm.zsh'), 'utf8');
+const FISH = fs.readFileSync(path.join(COMPLETION_DIR, 'adm.fish'), 'utf8');
+const PS1 = fs.readFileSync(path.join(COMPLETION_DIR, 'adm.ps1'), 'utf8');
 
 // Top-level tokens of the CLI surface: command names + aliases ('dotfiles
 // sync' contributes the top-level 'dotfiles'; 'sync' is a subcommand).
@@ -78,5 +80,43 @@ describe('completion scripts vs src/commands.js (single source of truth)', () =>
     expect(ZSH).toContain('--copy');
     expect(ZSH).toContain('--only');
     expect(ZSH).toContain('sync:');
+  });
+});
+
+describe('fish + PowerShell completion vs src/commands.js', () => {
+  // fish: the top-level suggestions live in the -a '…' of the nth-token-1 line
+  const fishTop = (FISH.match(/__fish_is_nth_token 1' -a '([^']+)'/) || [])[1].split(/\s+/).filter(Boolean);
+  // PowerShell: the static command array
+  const psTop = (PS1.match(/\$commands = @\(([^)]+)\)/) || [])[1]
+    .split(',')
+    .map(s => s.trim().replace(/^'|'$/g, ''))
+    .filter(Boolean);
+
+  test('fish offers every command and alias of the CLI surface', () => {
+    for (const token of topLevel) expect(fishTop).toContain(token);
+  });
+
+  test('fish offers nothing stale', () => {
+    for (const token of fishTop) {
+      expect(topLevel.has(token) || KNOWN_EXTRA.has(token)).toBe(true);
+    }
+  });
+
+  test('fish offers the tools install subcommand', () => {
+    expect(FISH).toContain("'install'");
+  });
+
+  test('PowerShell offers every command and alias of the CLI surface', () => {
+    for (const token of topLevel) expect(psTop).toContain(token);
+  });
+
+  test('PowerShell offers nothing stale', () => {
+    for (const token of psTop) {
+      expect(topLevel.has(token) || KNOWN_EXTRA.has(token)).toBe(true);
+    }
+  });
+
+  test('PowerShell registers a native argument completer for adm', () => {
+    expect(PS1).toContain('Register-ArgumentCompleter -CommandName adm -Native');
   });
 });

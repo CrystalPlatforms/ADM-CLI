@@ -140,11 +140,25 @@ try {
   Ok "Installed app + runtime to $AdmHome"
 
   # ---- 5. launcher (WindowsApps is on the user PATH by default) ----
-  Info "Installing launcher to $LauncherDir\adm.cmd"
+  Info "Installing launcher to $LauncherDir"
   New-Item -ItemType Directory -Force -Path $LauncherDir | Out-Null
-  $launcherBody = "@echo off`r`nREM ADM launcher - runs adm under the bundled private Node.`r`n`"$AdmHome\runtime\node.exe`" `"$AdmHome\app\bin\adm`" %*`r`n"
-  Set-Content -Path (Join-Path $LauncherDir "adm.cmd") -Value $launcherBody -Encoding Ascii
-  Ok "Launcher installed: $(Join-Path $LauncherDir 'adm.cmd')"
+  $shimExe = Join-Path $unpack "adm\adm.exe"
+  if (Test-Path $shimExe) {
+    # exe shim from the bundle (winget-portable compatible). Copied to the
+    # launcher dir it is OUTSIDE the bundle, so it gets a sidecar pointer to
+    # the install dir (the shim falls back: exe-local layout, adm.home,
+    # %LOCALAPPDATA%\adm).
+    Copy-Item $shimExe (Join-Path $LauncherDir "adm.exe") -Force
+    [System.IO.File]::WriteAllText((Join-Path $LauncherDir "adm.home"), "$AdmHome`r`n")
+    Ok "Launcher installed: $(Join-Path $LauncherDir 'adm.exe')"
+    # clean up the pre-shim batch launcher so only one `adm` resolves
+    Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $LauncherDir "adm.cmd")
+  } else {
+    # older bundle without the shim — batch launcher fallback
+    $launcherBody = "@echo off`r`nREM ADM launcher - runs adm under the bundled private Node.`r`n`"$AdmHome\runtime\node.exe`" `"$AdmHome\app\bin\adm`" %*`r`n"
+    Set-Content -Path (Join-Path $LauncherDir "adm.cmd") -Value $launcherBody -Encoding Ascii
+    Ok "Launcher installed: $(Join-Path $LauncherDir 'adm.cmd')"
+  }
 
   # Ensure the launcher dir is on the USER PATH (usually already is).
   $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
@@ -153,7 +167,32 @@ try {
     Ok "Added launcher dir to the user PATH"
   }
 
-  Info "Shell completion is skipped on Windows (no standard completion mechanism for cmd/PowerShell here)"
+  # ---- 6. completion (PowerShell only; cmd has no mechanism) ----
+  # The completion file ships in the bundle; profiles source it via a
+  # marker-managed line (removed again by `adm uninstall`).
+  $completionFile = Join-Path $AdmHome "app\scripts\completion\adm.ps1"
+  if (Test-Path $completionFile) {
+    $profiles = @($PROFILE)
+    $otherHost = if ($PSVersionTable.PSEdition -eq "Core") {
+      Join-Path $HOME "Documents\WindowsPowerShell\Microsoft.PowerShellProfile.ps1"
+    } else {
+      Join-Path $HOME "Documents\PowerShell\Microsoft.PowerShellProfile.ps1"
+    }
+    if ((Test-Path $otherHost) -and ($otherHost -ne $PROFILE)) { $profiles += $otherHost }
+    $profiles = $profiles | Select-Object -Unique
+    foreach ($pf in $profiles) {
+      $pfDir = Split-Path -Parent $pf
+      if (-not (Test-Path $pfDir)) { New-Item -ItemType Directory -Force -Path $pfDir | Out-Null }
+      $pfContent = if (Test-Path $pf) { Get-Content $pf -Raw -ErrorAction SilentlyContinue } else { "" }
+      if ($pfContent -notmatch "# adm-cli completion") {
+        $marker = "`r`n# adm-cli completion`r`n. `"$completionFile`"`r`n"
+        [System.IO.File]::AppendAllText($pf, $marker)
+        Ok "Completion wired into $pf"
+      }
+    }
+    Ok "PowerShell completion: adm.ps1 (Tab completes commands and flags)"
+  }
+  Info "Shell completion is skipped for cmd (no standard completion mechanism there)"
 
   Write-Host ""
   Write-Host "  ADM is installed. Open a NEW terminal, then run: adm help" -ForegroundColor White

@@ -157,9 +157,58 @@ jobs:
           name: bundle-${{ matrix.target }}
           path: dist/*
 
-  release-publish:
+  # ── linux native packages (.deb/.rpm) wrapping the portable bundle ────
+  linux-packages:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: bundle-build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, arch: amd64 }
+          - { target: linux-arm64, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Install nfpm
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundle-${{ matrix.target }}
+          path: dist
+      - name: Stage the portable layout (opt/adm + launcher)
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          rm -rf pkg && mkdir -p pkg/opt/adm
+          tar xzf "dist/adm-v$VERSION-${{ matrix.target }}.tar.gz" -C pkg/opt/adm --strip-components=1
+          printf '#!/bin/sh\nexec /opt/adm/runtime/bin/node /opt/adm/app/bin/adm "$@"\n' > pkg/adm-launcher.sh
+          chmod 0755 pkg/adm-launcher.sh
+      - name: Build .deb + .rpm (${{ matrix.arch }})
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          export VERSION
+          nfpm package -f nfpm.yaml -p deb -a ${{ matrix.arch }} -t "dist/adm_${VERSION}_${{ matrix.arch }}.deb"
+          nfpm package -f nfpm.yaml -p rpm -a ${{ matrix.arch }} -t "dist/adm-${VERSION}-${{ matrix.arch }}.rpm"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-pkg-${{ matrix.arch }}
+          path: dist/*.deb
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-rpm-${{ matrix.arch }}
+          path: dist/*.rpm
+          if-no-files-found: error
+
+  release-publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [bundle-build, linux-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -174,3 +223,37 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+
+  # ── winget manifest PR — runs only with the owner's token ─────────────
+  # One-time setup: classic PAT with repo scope → repo secret
+  # WINGET_SUBMIT_TOKEN. Without it this job skips with a notice.
+  winget-manifest:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: release-publish
+    runs-on: ubuntu-latest
+    env:
+      HAS_WINGET_TOKEN: ${{ secrets.WINGET_SUBMIT_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: No token — skipping (notice)
+        if: env.HAS_WINGET_TOKEN == 'false'
+        run: |
+          echo "WINGET_SUBMIT_TOKEN is not set — no winget PR was created."
+          echo "Setup: create a classic PAT (repo scope), add it as the repo"
+          echo "secret WINGET_SUBMIT_TOKEN, then re-tag (or re-run this job)."
+          echo "Generator: scripts/winget/gen-manifest.js · submit: scripts/winget/submit.sh"
+      - name: Generate manifests + open the winget-pkgs PR
+        if: env.HAS_WINGET_TOKEN == 'true'
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_SUBMIT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release download "$GITHUB_REF_NAME" -p "adm-v$VERSION-win32-x64.zip.sha256" -O /tmp/zip.sha256 --repo "$GITHUB_REPOSITORY"
+          SHA=$(cut -d' ' -f1 /tmp/zip.sha256)
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/adm-v$VERSION-win32-x64.zip"
+          node scripts/winget/gen-manifest.js --version "$VERSION" --url "$URL" --sha256 "$SHA" --out /tmp/winget
+          sh scripts/winget/submit.sh "$VERSION" /tmp/winget

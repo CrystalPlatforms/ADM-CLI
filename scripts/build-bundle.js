@@ -149,9 +149,28 @@ REM ADM launcher — runs adm under the bundled private Node.
 function writeLaunchers(staging, target) {
   if (target === 'win32-x64') {
     fs.writeFileSync(path.join(staging, 'adm.cmd'), LAUNCHER_CMD.replace(/\n/g, '\r\n'), 'utf8');
+    // exe shim (winget portable + double-click): compiled from
+    // scripts/launcher/adm.cs, committed binary — see the .cs header.
+    const exe = path.join(REPO, 'scripts', 'launcher', 'adm.exe');
+    fs.copyFileSync(exe, path.join(staging, 'adm.exe'));
   } else {
     fs.writeFileSync(path.join(staging, 'launcher.sh'), LAUNCHER_SH, { encoding: 'utf8', mode: 0o755 });
   }
+}
+
+// win32 extra asset: a real .zip alongside the tar.gz — winget installs zip
+// installers only; the tar.gz stays the installer channel's source of truth.
+function packZip(staging, outDir, zipName) {
+  const parent = path.dirname(staging);
+  const dest = path.join(outDir, zipName);
+  if (process.platform === 'win32') {
+    // Compress-Archive keeps the dir itself as the root entry (adm/…).
+    execFileSync('powershell', ['-NoProfile', '-Command',
+      `Compress-Archive -Path '${staging}' -DestinationPath '${dest}' -Force`], { stdio: 'inherit' });
+  } else {
+    execFileSync('python3', ['-m', 'zipfile', '-c', dest, 'adm'], { cwd: parent, stdio: 'inherit' });
+  }
+  return dest;
 }
 
 function pack(staging, outDir, bundleName) {
@@ -197,6 +216,13 @@ async function buildTarget(target, { outDir, nodeVersion }) {
     const hash = await sha256File(bundlePath);
     fs.writeFileSync(`${bundlePath}.sha256`, `${hash}  ${bundleName}\n`, 'utf8');
     console.log(`built ${bundlePath}\n  sha256: ${hash}`);
+    if (os === 'win32') {
+      const zipName = `adm-v${version}-${target}.zip`;
+      const zipPath = packZip(staging, outDir, zipName);
+      const zipHash = await sha256File(zipPath);
+      fs.writeFileSync(`${zipPath}.sha256`, `${zipHash}  ${zipName}\n`, 'utf8');
+      console.log(`built ${zipPath}\n  sha256: ${zipHash}`);
+    }
     return { target, bundleName, hash };
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
