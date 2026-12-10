@@ -46,12 +46,11 @@ git commit -m "New version: $ID version $VERSION"
 git push -u --force fork "$BRANCH" >/dev/null
 
 # The PR persists across reruns of the same version — create only when absent.
-if gh pr view "$BRANCH" --repo "$UPSTREAM" --json number >/dev/null 2>&1; then
-  echo "PR already exists for $BRANCH — the branch update above refreshes it"
-else
-  gh pr create -R "$UPSTREAM" \
-    --head "$FORK:$BRANCH" \
-    --title "New version: $ID version $VERSION" \
-    --body "Automated submission from the ADM release pipeline (scripts/winget). ADM is a portable developer-environment installer: the zip ships a private Node runtime and the portable command \`adm\` (see ${DEST}/)."
-fi
+# (gh pr view by branch name doesn't resolve cross-fork heads, so create and
+# let gh report the existing PR — its message carries the PR URL.)
+gh pr create -R "$UPSTREAM" \
+  --head "$FORK:$BRANCH" \
+  --title "New version: $ID version $VERSION" \
+  --body "Automated submission from the ADM release pipeline (scripts/winget). ADM is a portable developer-environment installer: the zip ships a private Node runtime and the portable command \`adm\` (see ${DEST}/)." \
+  || echo "PR already exists for $BRANCH — the branch update above refreshed it"
 echo "winget submission complete ($FORK:$BRANCH)"
