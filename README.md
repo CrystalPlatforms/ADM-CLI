@@ -40,10 +40,6 @@ mechanism.
 
 ### Other channels (experimental)
 
-- **winget**: manifests are submitted per release to
-  [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs)
-  (id: `CrystalPlatforms.ADM`) — install with
-  `winget install CrystalPlatforms.ADM` once the PR is merged.
 - **.deb / .rpm**: every release also ships native linux packages
   (`adm_<version>_<arch>.deb` / `.rpm` in the GitHub Release) wrapping the
   same portable bundle under `/opt/adm`.
@@ -203,7 +199,6 @@ scripts/
 ├── install.ps1          Windows installer (portable bundle)
 ├── build-bundle.js      build the release bundles (app + private Node)
 ├── launcher/            Windows exe shim (adm.cs source + compiled adm.exe)
-├── winget/              winget manifest generator + winget-pkgs PR submitter
 └── completion/          bash + zsh + fish + PowerShell completion
 nfpm.yaml                linux package config (.deb/.rpm, CI-built)
 tests/unit/              jest suites (fixtures only — no production calls)
