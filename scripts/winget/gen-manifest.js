@@ -75,8 +75,6 @@ Description: |-
   interactive wizard and it installs each tool the right way for the detected
   OS, package manager, architecture and shell, then prints a check/cross
   report. Ships its own private Node runtime - no system Node needed.
-Installers:
-${installers}
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0
 `;

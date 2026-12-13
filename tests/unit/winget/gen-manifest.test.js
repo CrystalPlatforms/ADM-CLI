@@ -59,6 +59,19 @@ describe('gen-manifest', () => {
     }
   });
 
+  test('defaultLocale manifest carries no Installers section (schema: installers live only in installer manifest)', () => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-winget-'));
+    try {
+      const r = runGenerator(out);
+      expect(r.status).toBe(0);
+      const body = fs.readFileSync(path.join(out, `${ID}.locale.en-US.yaml`), 'utf8');
+      expect(body).toContain('ManifestType: defaultLocale');
+      expect(body).not.toContain('Installers');
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true });
+    }
+  });
+
   test('the triplet shares one PackageIdentifier, PackageVersion and ManifestVersion', () => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-winget-'));
     try {
