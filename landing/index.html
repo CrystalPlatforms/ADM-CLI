@@ -248,6 +248,8 @@
       color: var(--accent);
       font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
+    /* The newest feature card spans the full row so the grid stays even. */
+    .feature.wide { grid-column: 1 / -1; }
 
     .install-cli { padding-top: 48px; padding-bottom: 8px; }
     .install-cli .cli-inner { max-width: 640px; margin: 0 auto; text-align: center; }
@@ -527,6 +529,13 @@
       </div>
       <p><code>adm dotfiles sync</code> pulls your dotfiles from a git repo straight into your home directory. <code>--only</code> syncs a subset, <code>--copy</code> writes real files instead of links, and the wizard offers to set your git identity right after it installs git.</p>
     </div>
+    <div class="feature wide reveal">
+      <div class="feature-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <h2><code>adm doctor</code>, the checkup</h2>
+      </div>
+      <p>Something broke and you cannot tell what. <code>adm doctor</code> scans the installation and the environment, then names the problem: a launcher file gone missing, registry entries pointing at binaries that vanished, PATH duplicates and dead directories, two nodes fighting over one command. It is read-only and it fixes nothing itself; every finding ends with a copyable command that you run when you decide to.</p>
+    </div>
     <div class="feature reveal">
       <div class="feature-head">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
@@ -573,7 +582,7 @@
           <span class="term-title">sh</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copy the Debian install command">Copy</button>
         </div>
-        <pre><code>sudo dpkg -i adm_0.4.2_amd64.deb</code></pre>
+        <pre><code>sudo dpkg -i adm_0.5.0_amd64.deb</code></pre>
       </div>
       <p class="note">The same portable bundle, packaged under <code>/opt/adm</code> with a launcher in <code>/usr/local/bin/adm</code> — every release ships <code>.deb</code> and <code>.rpm</code> for amd64 and arm64 on the <a href="https://github.com/CrystalPlatforms/ADM-CLI/releases" target="_blank" rel="noopener">Releases</a> page.</p>
     </div>
@@ -603,13 +612,13 @@
         <span class="version">v0.4.0</span>
         <span class="what"><strong>adm tools</strong>: a full-screen TUI inventory from three package-manager sources, parallel scan, side panel and a fuzzy search bar.</span>
       </div>
-      <div class="timeline-item now">
+      <div class="timeline-item">
         <span class="version">v0.4.1–.2</span>
         <span class="what">The fresh-machine story, end to end: <strong>manager detection and consent</strong> instead of assumptions, one installer story (<code>curl | sh</code> / <code>irm | iex</code>), Tab completion wired by the installers, <code>adm tools install</code>, native <code>.deb</code>/<code>.rpm</code> and an automated winget pipeline.</span>
       </div>
-      <div class="timeline-item next">
+      <div class="timeline-item now">
         <span class="version">v0.5.0</span>
-        <span class="what"><strong>adm doctor</strong>: read-only diagnostics of the installation and environment, from broken bins to PATH leftovers.</span>
+        <span class="what"><strong>adm doctor</strong>: a read-only health scan, nine checks across the install and environment scopes. A copyable fix command under every finding, <code>--json</code> with a frozen schema and exit codes 0/1/2 for CI, and a saved <code>doctor-last.json</code> ready to attach to a bug report.</span>
       </div>
       <div class="timeline-item next">
         <span class="version">later</span>
