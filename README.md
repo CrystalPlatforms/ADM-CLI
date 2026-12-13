@@ -130,6 +130,7 @@ PowerShell: `$env:ADM_TOOLS="typescript,node"; adm` (then
 | `feedback` | | | Show how to report bugs and ideas |
 | `config` | | `--json` | Show ADM config and detected environment |
 | `uninstall` | | | Remove ADM data (`~/.adm`) and shell PATH entries |
+| `doctor` | | `--install`, `--env`, `--json` | Health check: bundle, installed tools and shell environment (read-only) |
 | `tools` | | | Browse installed tools in a full-screen list |
 | `tools install <id>` | | | Install one tool non-interactively (no prompts) |
 | `upgrade` | `update` | `--check`, `--dry-run` | Self-update with sha256 verification and rollback |
@@ -146,6 +147,24 @@ PowerShell: `$env:ADM_TOOLS="typescript,node"; adm` (then
 Every failure message is actionable: unknown commands suggest the closest
 match, failed installs print the exact command and a hint, upgrade failures
 state whether the old version was restored.
+
+### `adm doctor` exit codes
+
+The scan result maps onto the codes — a deliberate exception to
+"1 = usage error", valid for `adm doctor` only:
+
+| Code | Meaning |
+|------|---------|
+| `0` | Healthy — no warnings, no errors found |
+| `1` | Warnings (⚠) found |
+| `2` | Errors (✗) found — errors win over warnings |
+
+`adm doctor --json` prints exactly one JSON document
+(`schema: "adm.doctor-report@1"`) on stdout and always stores the same text
+in `doctor-last.json` inside the config dir. An unknown flag stays a usage
+error: stderr enumerates the valid flags (exit 1) and, when `--json` was
+requested, a one-line envelope `{"error":"usage","message":"…","validFlags":[…]}`
+is printed to stdout — reports carry `schema`, envelopes carry `error`.
 
 ## Manual tools
 

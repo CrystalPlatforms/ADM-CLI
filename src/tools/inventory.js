@@ -446,4 +446,4 @@ async function scanInventory(opts = {}) {
   return { entries: groups.flatMap(g => g.entries), groups };
 }
 
-module.exports = { scanInventory, findOnPath, probeManager, managerAvailable, detectSystemManager };
+module.exports = { scanInventory, findOnPath, probeManager, managerAvailable, detectSystemManager, MANAGER_BIN };

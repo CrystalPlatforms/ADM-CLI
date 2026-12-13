@@ -5,7 +5,7 @@ _adm_completion() {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-  local commands="help --help -h -v --version feedback config uninstall tools upgrade update dotfiles"
+  local commands="help --help -h -v --version feedback config uninstall doctor tools upgrade update dotfiles"
 
   # Top-level completion
   if [[ ${COMP_CWORD} -eq 1 ]]; then
@@ -25,6 +25,10 @@ _adm_completion() {
       ;;
     config)
       COMPREPLY=( $(compgen -W "--json" -- ${cur}) )
+      return 0
+      ;;
+    doctor)
+      COMPREPLY=( $(compgen -W "--install --env --json" -- ${cur}) )
       return 0
       ;;
     upgrade|update)

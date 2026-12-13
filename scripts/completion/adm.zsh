@@ -10,6 +10,7 @@ _adm() {
     'feedback:Show how to report bugs and ideas'
     'config:Show ADM config and detected environment'
     'uninstall:Remove ADM data (~/.adm) and shell PATH entries'
+    'doctor:Health check: bundle, installed tools and shell environment'
     'tools:Browse installed tools in a full-screen list'
     'upgrade:Self-update ADM (alias: update)'
     'dotfiles:Sync dotfiles from a git repo'
@@ -27,6 +28,12 @@ _adm() {
       case $words[1] in
         config)
           _arguments '--json[Machine-readable output]'
+          ;;
+        doctor)
+          _arguments \
+            '--install[Run only the install-scope checks]' \
+            '--env[Run only the env-scope checks]' \
+            '--json[Print the report as a single JSON document]'
           ;;
         tools)
           local -a tools_subs

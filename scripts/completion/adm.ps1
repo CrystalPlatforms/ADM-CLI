@@ -7,7 +7,7 @@ Register-ArgumentCompleter -CommandName adm -Native -ScriptBlock {
   param($wordToComplete, $commandAst, $cursorPosition)
 
   $commands = @('help', '--help', '-h', '-v', '--version', 'feedback', 'config',
-    'uninstall', 'tools', 'upgrade', 'update', 'dotfiles')
+    'uninstall', 'doctor', 'tools', 'upgrade', 'update', 'dotfiles')
 
   # Tokens already typed, without the command itself.
   $typed = @()
@@ -17,11 +17,14 @@ Register-ArgumentCompleter -CommandName adm -Native -ScriptBlock {
   $first = if ($typed.Count -gt 0) { $typed[0] } else { '' }
 
   $completions = @()
-  if ($typed.Count -le 1 -and $first -notin @('config', 'upgrade', 'update', 'dotfiles', 'tools', 'install')) {
+  if ($typed.Count -le 1 -and $first -notin @('config', 'upgrade', 'update', 'dotfiles', 'tools', 'install', 'doctor')) {
     $completions = $commands
   }
   elseif ($first -eq 'config') {
     $completions = @('--json')
+  }
+  elseif ($first -eq 'doctor') {
+    $completions = @('--install', '--env', '--json')
   }
   elseif ($first -in @('upgrade', 'update')) {
     $completions = @('--check', '--dry-run')

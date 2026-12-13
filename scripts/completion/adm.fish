@@ -3,11 +3,16 @@
 complete -c adm -f
 
 # top-level commands and aliases
-complete -c adm -n '__fish_is_nth_token 1' -a 'help --help -h -v --version feedback config uninstall tools upgrade update dotfiles' \
+complete -c adm -n '__fish_is_nth_token 1' -a 'help --help -h -v --version feedback config uninstall doctor tools upgrade update dotfiles' \
   -k -d 'ADM commands'
 
 # config --json
 complete -c adm -n '__fish_seen_subcommand_from config' -l json -d 'Machine-readable output'
+
+# doctor flags
+complete -c adm -n '__fish_seen_subcommand_from doctor' -l install -d 'Run only the install-scope checks'
+complete -c adm -n '__fish_seen_subcommand_from doctor' -l env -d 'Run only the env-scope checks'
+complete -c adm -n '__fish_seen_subcommand_from doctor' -l json -d 'Print the report as a single JSON document'
 
 # upgrade | update --check --dry-run
 complete -c adm -n '__fish_seen_subcommand_from upgrade; or __fish_seen_subcommand_from update' \

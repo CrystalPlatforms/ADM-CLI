@@ -5,6 +5,7 @@ const { runFeedback } = require('./commands/feedback');
 const { runConfig } = require('./commands/config');
 const { runUninstall } = require('./commands/uninstall');
 const { runUpgrade } = require('./upgrade');
+const { runDoctor } = require('./doctor');
 const { runDotfilesSync } = require('./commands/dotfiles');
 const { runToolsTui } = require('./tools/tools-tui');
 const { runPlan } = require('./install/plan');
@@ -98,6 +99,11 @@ function route(argv, deps = {}) {
     return runUninstall({ log, err });
   }
 
+  // ── doctor (#49 faza 1, v0.5.0) ──────────────────────────────
+  if (head === 'doctor') {
+    return runDoctor(rest, { log, err });
+  }
+
   // ── upgrade / update (#32) ───────────────────────────────────
   if (head === 'upgrade' || head === 'update') {
     return runUpgrade(rest, { log, err });
@@ -159,7 +165,7 @@ async function main(argv, deps = {}) {
   if (!skipCleanup) {
     // Keep machine-parsable output clean: the cleanup notice goes to stderr
     // when the invoked command prints JSON.
-    const machineOutput = first === 'config' && argv.includes('--json');
+    const machineOutput = (first === 'config' || first === 'doctor') && argv.includes('--json');
     try {
       await legacyCleanup({ log: machineOutput ? err : log });
     } catch {
