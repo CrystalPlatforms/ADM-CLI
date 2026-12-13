@@ -1,21 +1,32 @@
 const path = require('path');
 const { finding, editCommand } = require('../util');
+const { findOnPath } = require('../../tools/inventory');
 
-// Check 3 (faza 2, #50): config.json validation —
-//   missing           → ✓ (defaults in use, nothing to validate)
-//   unreadable        → ✗ (a broken config can break wizard flows)
-//   invalid JSON      → ✗ + fixCommand pointing at the file
-//   valid JSON        → ✓ + info line when unknown keys exist (frozen
-//                        classification: unknown keys never raise severity)
+// Check 3 (faza 2, #50 — scalony w fazie 4, #52): config + registry data
+// integrity. PRD test #3 (US7) as ONE registry entry:
+//   config.json — missing → ✓ (defaults in use); unreadable / invalid JSON
+//                 → ✗ + fixCommand pointing at the file; unknown keys → info
+//                 (frozen classification: unknown keys never raise severity)
+//   installed.json — missing / empty → ✓; corrupt → ✗ (same data-integrity
+//                 class); an entry whose binary is missing from PATH → ✗ per
+//                 tool with `adm tools install <id>` as the fixCommand
 //
-// Known keys = what ADM itself writes: cleanedAt (legacy cleanup marker),
-// git (wizard git step), dotfiles (dotfiles sync).
+// All findings share this check's id (one registry entry per PRD test).
+//
+// Known config keys = what ADM itself writes: cleanedAt (legacy cleanup
+// marker), git (wizard git step), dotfiles (dotfiles sync).
 
 const ID = 'config-validate';
 
 const KNOWN_KEYS = ['cleanedAt', 'git', 'dotfiles'];
 
 async function run(ctx) {
+  const config = await validateConfig(ctx);
+  const installed = await validateInstalled(ctx);
+  return [...config, ...installed];
+}
+
+async function validateConfig(ctx) {
   const file = path.join(ctx.configDir, 'config.json');
   let raw;
   try {
@@ -45,6 +56,53 @@ async function run(ctx) {
       findings.push(finding(ID, 'install', 'info',
         `config.json uses keys ADM does not know (ignored): ${unknown.join(', ')}`));
     }
+  }
+  return findings;
+}
+
+async function validateInstalled(ctx) {
+  const file = path.join(ctx.configDir, 'installed.json');
+  let entries;
+  try {
+    const data = JSON.parse(ctx.fs.readFileSync(file, 'utf8'));
+    if (!Array.isArray(data)) {
+      return [finding(ID, 'install', 'error',
+        `installed.json has an unexpected shape (expected an array of entries): ${file}`,
+        editCommand(ctx.platform, file))];
+    }
+    entries = data.filter(e => e && e.id);
+  } catch (e) {
+    if (e && e.code === 'ENOENT') {
+      return [finding(ID, 'install', 'ok', 'No ADM-managed tools registered (installed.json absent)')];
+    }
+    return [finding(ID, 'install', 'error',
+      `installed.json is not valid JSON (${file}): ${e && e.message ? e.message : e}`,
+      editCommand(ctx.platform, file))];
+  }
+
+  if (entries.length === 0) {
+    return [finding(ID, 'install', 'ok', 'No ADM-managed tools registered (installed.json is empty)')];
+  }
+
+  const findings = [];
+  const missing = [];
+  for (const entry of entries) {
+    const binPath = findOnPath(entry.id, {
+      env: ctx.env,
+      platform: ctx.platform,
+      statSync: ctx.statSync,
+      accessSync: ctx.accessSync,
+    });
+    if (!binPath) missing.push(entry.id);
+  }
+  for (const id of missing) {
+    findings.push(finding(ID, 'install', 'error',
+      `Registered tool has no binary on PATH: ${id}`,
+      `adm tools install ${id}`));
+  }
+  if (missing.length === 0) {
+    findings.push(finding(ID, 'install', 'ok',
+      `${entries.length} ADM-managed tool${entries.length === 1 ? '' : 's'}: all binaries found on PATH`));
   }
   return findings;
 }

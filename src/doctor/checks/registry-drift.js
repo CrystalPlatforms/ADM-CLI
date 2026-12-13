@@ -7,9 +7,10 @@ const { MANAGER_BIN, managerAvailable } = require('../../tools/inventory');
 // Manager present → ✓ (aggregate, when there is anything to verify).
 //
 // Frozen /carve decision: every symptom is reported exactly once. The tool's
-// own missing binary is the install-scope ✗ (installed-validate) — this check
-// never re-reports it; it only reports the MANAGER gap. A registry the
-// install scope already flagged (missing/corrupt file) yields no findings here.
+// own missing binary is the install-scope ✗ (config-validate, installed.json
+// half) — this check never re-reports it; it only reports the MANAGER gap. A
+// registry the install scope already flagged (missing/corrupt file) yields no
+// findings here.
 
 const ID = 'registry-drift';
 

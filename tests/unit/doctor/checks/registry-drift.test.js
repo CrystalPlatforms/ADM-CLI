@@ -3,7 +3,7 @@ const registryDrift = require('../../../../src/doctor/checks/registry-drift');
 // Check 8 AC (issue #51): a registry entry declaring a manager that is not
 // available → ⚠; the manager available → ✓. Frozen /carve decision: this
 // check NEVER reports a missing tool binary (that is the install-scope ✗ of
-// installed-validate) — every symptom is reported exactly once.
+// installed.json half of config-validate) — every symptom is reported exactly once.
 // Synthetic paths + virtual fs — host-agnostic.
 
 const check = { id: registryDrift.ID, run: registryDrift.run };

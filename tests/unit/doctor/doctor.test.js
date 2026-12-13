@@ -5,7 +5,7 @@ const { runDoctor } = require('../../../src/doctor');
 const { finding } = require('../../../src/doctor/util');
 const { route } = require('../../../src/router');
 
-// Pipeline ACs (issues #49/#50/#51), run against fixture dirs only.
+// Pipeline ACs (issues #49/#50/#51/#52), run against fixture dirs only.
 //
 // Assumptions frozen here:
 //   - Tests call runDoctor DIRECTLY: the doctor module's only disk write is
@@ -56,6 +56,10 @@ function deps(paths, opts = {}) {
     binDir: opts.binDir || paths.binDir,
     tmpDir: paths.tmpDir,
     exec: opts.exec || (async () => ({ stdout: 'v20.18.1\n' })),
+    // The faza-4 checks hit the network and the volume — stubbed per repo
+    // convention (zero real network / real volumes in tests):
+    fetch: opts.fetch || (async () => ({ ok: true, status: 200 })),
+    statfs: opts.statfs || (async () => ({ bsize: 4096, bavail: 10_000_000 })),
     version: '0.5.0-test',
     channel: opts.channel,
     checks: opts.checks,
@@ -94,7 +98,7 @@ describe('runDoctor — --json contract (AC)', () => {
     expect(Object.keys(report.meta).sort())
       .toEqual(['admVersion', 'durationMs', 'platform', 'scanStartedAt', 'scope']);
     expect(report.meta).toMatchObject({ admVersion: '0.5.0-test', platform: 'linux', scope: 'full' });
-    expect(report.summary).toEqual({ ok: 7, info: 0, warn: 0, error: 0 }); // drift emits no finding on an absent registry (install scope owns it)
+    expect(report.summary).toEqual({ ok: 10, info: 0, warn: 0, error: 0 }); // drift emits no finding on an absent registry (install scope owns it)
     expect(report.findings.every(f => f.severity === 'ok')).toBe(true);
   });
 });
@@ -301,12 +305,29 @@ describe('runDoctor — every symptom exactly once (faza 3 no-dup AC)', () => {
     const binaryFindings = report.findings.filter(f => f.message.includes('ghost-tool') && f.severity === 'error');
     expect(binaryFindings).toHaveLength(1);
     expect(binaryFindings[0].scope).toBe('install');
-    expect(binaryFindings[0].id).toBe('installed-validate');
+    expect(binaryFindings[0].id).toBe('config-validate'); // merged config+installed check (issue #52)
 
     const managerFindings = report.findings.filter(f => f.id === 'registry-drift');
     expect(managerFindings).toHaveLength(1);
     expect(managerFindings[0].scope).toBe('env');
     expect(managerFindings[0].severity).toBe('warn');
+  });
+});
+
+describe('runDoctor — full-scan performance (issue #52 AC)', () => {
+  test('all 9 checks with a 200 ms network mock scan in < 5 s', async () => {
+    const paths = makeFixture();
+    const slowFetch = async () =>
+      new Promise(resolve => setTimeout(() => resolve({ ok: true, status: 200 }), 200));
+    const d = deps(paths, { fetch: slowFetch });
+    const wallStart = Date.now();
+    const code = await runDoctor(['--json'], d);
+    const wallMs = Date.now() - wallStart;
+
+    expect(code).toBe(0);
+    const report = reportOf(d.out);
+    expect(report.meta.durationMs).toBeLessThan(5000);
+    expect(wallMs).toBeLessThan(5000); // the run itself never hangs either
   });
 });
 

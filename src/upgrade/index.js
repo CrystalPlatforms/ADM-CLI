@@ -506,6 +506,7 @@ module.exports = {
   swapBundle,
   moveDir,
   REPO,
+  API_BASE,
   CURL_INSTALL,
   IRM_INSTALL,
 };

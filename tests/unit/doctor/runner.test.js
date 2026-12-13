@@ -45,7 +45,13 @@ describe('runChecks — resilience', () => {
 
 describe('runChecks — timing metadata', () => {
   test('returns an ISO-8601 start time and a non-negative duration', async () => {
-    const { scanStartedAt, durationMs } = await runChecks(CHECKS, 'full', {});
+    // The real registry includes the faza-4 network/disk checks — they get
+    // stubs here (repo convention: no real network / volumes in tests).
+    const ctx = {
+      fetch: async () => ({ ok: true, status: 200 }),
+      statfs: async () => ({ bsize: 4096, bavail: 10_000_000 }),
+    };
+    const { scanStartedAt, durationMs } = await runChecks(CHECKS, 'full', ctx);
     expect(Number.isNaN(Date.parse(scanStartedAt))).toBe(false);
     expect(durationMs).toBeGreaterThanOrEqual(0);
   });

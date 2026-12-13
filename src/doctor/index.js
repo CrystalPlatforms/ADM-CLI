@@ -106,6 +106,9 @@ function buildContext(deps = {}) {
     accessSync: deps.accessSync || fsMod.accessSync,
     readdirSync: fsMod.readdirSync,
     exec: deps.exec || defaultExec,
+    fetch: deps.fetch || global.fetch,
+    statfs: deps.statfs || defaultStatfs(fsMod),
+    now: deps.now || Date.now,
     channel: deps.channel || detectChannel({ env, home, platform, fs: fsMod, admHome }).channel,
     appVersion: deps.version || getVersion(),
   };
@@ -132,6 +135,12 @@ function defaultExec(file, args, opts) {
       }
     });
   });
+}
+
+// fs.promises.statfs (Node >= 20). A missing implementation surfaces as the
+// disk-cache check's info line, never as a scan failure.
+function defaultStatfs(fsMod) {
+  return p => fsMod.promises.statfs(p);
 }
 
 module.exports = { runDoctor, buildContext, VALID_FLAGS };
