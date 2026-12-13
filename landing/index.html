@@ -497,7 +497,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16"/><path d="M9 12h11"/></svg>
         <h2>No Node.js needed</h2>
       </div>
-      <p>The recommended install is a portable bundle that carries its own private Node runtime inside <code>~/.adm</code>. A fresh machine needs nothing but curl. The same bundle also ships as native <code>.deb</code> / <code>.rpm</code> packages, and a winget listing is on the way.</p>
+      <p>The recommended install is a portable bundle that carries its own private Node runtime inside <code>~/.adm</code>. A fresh machine needs nothing but curl. The same bundle also ships as native <code>.deb</code> / <code>.rpm</code> packages.</p>
     </div>
     <div class="feature reveal">
       <div class="feature-head">
@@ -577,18 +577,6 @@
       </div>
       <p class="note">The same portable bundle, packaged under <code>/opt/adm</code> with a launcher in <code>/usr/local/bin/adm</code> — every release ships <code>.deb</code> and <code>.rpm</code> for amd64 and arm64 on the <a href="https://github.com/CrystalPlatforms/ADM-CLI/releases" target="_blank" rel="noopener">Releases</a> page.</p>
     </div>
-    <div class="channel reveal">
-      <h3>winget · coming soon</h3>
-      <div class="terminal">
-        <div class="terminal-bar">
-          <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
-          <span class="term-title">PowerShell</span>
-          <button class="copy-btn" type="button" data-copy aria-label="Copy the winget install command">Copy</button>
-        </div>
-        <pre><code>winget install CrystalPlatforms.ADM</code></pre>
-      </div>
-      <p class="note">Manifests are generated and submitted to <code>microsoft/winget-pkgs</code> automatically with every release — the listing goes live once that first PR lands.</p>
-    </div>
   </section>
 
   <section class="roadmap reveal" id="roadmap">
@@ -605,7 +593,7 @@
       </div>
       <div class="timeline-item">
         <span class="version">v0.4.1–.2</span>
-        <span class="what">The fresh-machine story, end to end: <strong>manager detection and consent</strong> instead of assumptions, one installer story (<code>curl | sh</code> / <code>irm | iex</code>), Tab completion wired by the installers, <code>adm tools install</code>, native <code>.deb</code>/<code>.rpm</code> and an automated winget pipeline.</span>
+        <span class="what">The fresh-machine story, end to end: <strong>manager detection and consent</strong> instead of assumptions, one installer story (<code>curl | sh</code> / <code>irm | iex</code>), Tab completion wired by the installers, <code>adm tools install</code>, native <code>.deb</code>/<code>.rpm</code>.</span>
       </div>
       <div class="timeline-item now">
         <span class="version">v0.5.0</span>
@@ -613,7 +601,7 @@
       </div>
       <div class="timeline-item next">
         <span class="version">later</span>
-        <span class="what">The winget listing goes live, native packages for more distros.</span>
+        <span class="what">Native packages for more distros.</span>
       </div>
     </div>
   </section>
