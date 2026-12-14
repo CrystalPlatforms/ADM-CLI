@@ -6,52 +6,78 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d1117">
   <title>ADM CLI — developer environment installer for macOS, Linux &amp; Windows</title>
-  <meta name="description" content="Run adm on a fresh machine, pick tool categories in one screen, and ADM installs everything the right way for your system: distribution, package manager, architecture and shell. No Node.js needed.">
+  <meta name="description" content="Run adm on a fresh machine, pick tool categories in one screen, and ADM installs everything the right way for your system: distribution, package manager, architecture and shell. No Node.js needed. Feature-complete at v0.5.0.">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <!-- Link-preview cards (X, Discord, LinkedIn, Slack) render these. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ADM CLI">
   <meta property="og:title" content="ADM CLI — developer environment installer for macOS, Linux &amp; Windows">
-  <meta property="og:description" content="Pick tool categories in one screen, ADM installs them the right way for your system, then shows a check/cross report. No Node.js needed.">
+  <meta property="og:description" content="Pick tool categories in one screen, ADM installs them the right way for your system, then shows a check/cross report. No Node.js needed. Feature-complete at v0.5.0.">
   <meta property="og:url" content="https://adm-cli.pages.dev/">
   <meta property="og:image" content="https://adm-cli.pages.dev/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="469">
   <meta property="og:image:alt" content="ASCII art banner: ADM-CLI, hours to minutes">
   <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       color-scheme: dark;
       --bg: #0d1117;
-      --surface: #161b22;
-      --border: #2a313c;
+      --bg-deep: #090d13;
+      --surface: #12181f;
+      --border: #263042;
       --text: #e6edf3;
-      --muted: #8a929c;
+      --soft: #b6bfcc;
+      --muted: #8b95a3;
       --accent: #58a6ff;
       --accent-ink: #041e33;
-      --dim: #3d4854;
+      --ok: #3fb950;
+      --err: #f85149;
+      --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
     * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
     body {
       background: var(--bg);
       color: var(--text);
-      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font: 16px/1.65 var(--sans);
       -webkit-font-smoothing: antialiased;
-      /* No sideways page scroll, ever: terminals own their overflow.
-         `clip` is preferred (creates no scroll container), hidden is the
-         fallback for older browsers. */
+      /* No sideways page scroll, ever: terminals own their overflow. */
       overflow-x: hidden;
       overflow-x: clip;
     }
+    ::selection { background: rgba(88, 166, 255, 0.30); }
     a, button { touch-action: manipulation; }
-    h1, h2 { text-wrap: balance; }
-    .pitch { text-wrap: pretty; }
-    section[id] { scroll-margin-top: 20px; }
+    h1, h2, h3 { text-wrap: balance; font-family: var(--sans); font-weight: 500; }
+    p { text-wrap: pretty; }
+    :is(section, .install-widget)[id] { scroll-margin-top: 24px; }
+    /* Notched phones in landscape: content never butts the cutout. */
+    @media (pointer: fine) {
+      html { overscroll-behavior-y: none; }
+    }
+    :is(a, button, summary):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px; height: 1px;
+      margin: -1px; padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
     /* Skip link: visible only for keyboard users. */
     .skip-link {
       position: absolute;
       left: 16px;
-      top: -48px;
+      top: -52px;
       z-index: 100;
       padding: 10px 16px;
       background: var(--surface);
@@ -60,53 +86,42 @@
       color: var(--text);
       text-decoration: none;
     }
-    .skip-link:focus-visible { top: 0; outline: 2px solid var(--accent); }
-    /* Soft ambience behind the hero, pure CSS, klepai-style. */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: -20% 0 auto;
-      height: 60vh;
-      background: radial-gradient(ellipse 60% 50% at 50% 0%,
-                  rgba(88, 166, 255, 0.10), transparent 70%);
-      pointer-events: none;
-    }
-    .top, .hero, .features, .install-cli, .channels, .roadmap, .cta, footer {
-      max-width: 1080px;
+    .skip-link:focus-visible { top: 0; }
+
+    .wrap {
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 0 20px;
+      padding-left: max(24px, env(safe-area-inset-left));
+      padding-right: max(24px, env(safe-area-inset-right));
     }
-    /* Full-width header: brand left, section links centered, icons right. */
+
+    /* Header: brand left, section links centered, icons right. */
     .top {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       align-items: center;
       max-width: none;
       padding-top: 20px;
-      padding-left: 28px;
-      padding-right: 28px;
+      padding-left: max(28px, env(safe-area-inset-left));
+      padding-right: max(28px, env(safe-area-inset-right));
     }
     .brand {
       display: inline-flex;
-      align-items: center;
+      align-items: baseline;
       gap: 8px;
       color: var(--text);
-      font: 700 1.2rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font: 600 1.25rem var(--mono);
+      letter-spacing: -0.02em;
       text-decoration: none;
       justify-self: start;
     }
-    .brand .caret {
-      display: inline-block;
-      width: 0.55em;
-      height: 1.1em;
-      margin-left: 2px;
-      background: var(--accent);
-      border-radius: 2px;
+    .brand .ver {
+      font: 500 0.72rem var(--mono);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 2px 8px;
     }
-    @media (prefers-reduced-motion: no-preference) {
-      .brand .caret { animation: caret-blink 1.2s steps(1) infinite; }
-    }
-    @keyframes caret-blink { 50% { opacity: 0; } }
     .nav-links { display: flex; gap: 4px; }
     .nav-links a {
       color: var(--muted);
@@ -128,33 +143,156 @@
       border-radius: 10px;
       background: var(--surface);
       color: var(--muted);
+      transition: border-color 0.16s var(--ease), color 0.16s var(--ease);
     }
-    .icon-btn:hover { color: var(--text); }
+    .icon-btn:hover { color: var(--text); border-color: #35405a; }
     .icon-btn svg { width: 20px; height: 20px; }
 
-    .hero { text-align: center; padding-top: 48px; padding-bottom: 24px; }
-    .banner-wrap { display: flex; justify-content: center; margin-bottom: 28px; }
-    .banner {
-      font: 400 clamp(4.5px, 1.9vw, 21px)/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: var(--dim);
-      white-space: pre;
+    /* Hero on grid paper: two 24px gradients under a radial mask. */
+    .hero { position: relative; padding-top: 64px; padding-bottom: 32px; }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(rgba(88, 166, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(88, 166, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+      -webkit-mask-image: radial-gradient(ellipse 80% 68% at 50% 18%, #000 25%, transparent 74%);
+      mask-image: radial-gradient(ellipse 80% 68% at 50% 18%, #000 25%, transparent 74%);
+      pointer-events: none;
+    }
+    .hero-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+      gap: 48px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+      .hero { padding-top: 40px; }
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 4.6vw, 3.5rem);
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+    }
+    h1 .accent { color: var(--accent); }
+
+    /* Install widget: channel tabs, command, copy. */
+    .install-widget { margin-top: 32px; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      min-height: 40px;
+      padding: 8px 16px;
+      font: 500 0.82rem var(--mono);
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: color 0.16s var(--ease), background 0.16s var(--ease), border-color 0.16s var(--ease);
+    }
+    .tab:hover { color: var(--text); }
+    .tab[aria-selected="true"] {
+      color: var(--text);
+      background: var(--surface);
+      border-color: #3b4a6b;
+    }
+    .tabpanel { margin-top: 12px; }
+    .tabpanel[hidden] { display: none; }
+
+    /* Terminal windows. */
+    .terminal {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    }
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 12px;
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid var(--border);
+    }
+    .terminal-bar .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot-red { background: #ff5f57; }
+    .dot-yellow { background: #febc2e; }
+    .dot-green { background: #28c840; }
+    .terminal-bar .term-title {
+      margin-left: 6px;
+      color: var(--muted);
+      font: 12px var(--mono);
+    }
+    .copy-btn {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 4px 12px;
+      font: 500 0.78rem var(--mono);
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color 0.16s var(--ease), border-color 0.16s var(--ease);
+    }
+    .copy-btn:hover { color: var(--text); border-color: #3b4a6b; }
+    .copy-btn.copied { color: var(--ok); }
+    .terminal pre {
+      margin: 0;
+      padding: 16px;
       overflow-x: auto;
       overscroll-behavior-x: contain;
-      max-width: 100%;
-      padding: 0 4px;
+      font: 13px/1.6 var(--mono);
     }
-    .banner .hl { color: var(--accent); font-weight: 700; }
-    .banner-sub {
+    .terminal .prompt { color: var(--accent); user-select: none; }
+    .terminal code { color: var(--text); font-family: inherit; }
+    .terminal .t-dim { color: var(--muted); }
+    .terminal .t-ok { color: var(--ok); }
+    .terminal .t-err { color: var(--err); }
+    .terminal .t-sel { color: var(--accent); }
+
+    /* The hero demo terminal types itself out. */
+    .demo-frame { margin: 0; }
+    .demo-frame .terminal pre { font-size: 12px; line-height: 1.62; min-height: 384px; }
+    .type-cursor {
+      display: inline-block;
+      width: 0.62em;
+      height: 1.05em;
+      margin-left: 1px;
+      background: var(--accent);
+      vertical-align: text-bottom;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .type-cursor { animation: caret-blink 1.1s steps(1) infinite; }
+    }
+    @keyframes caret-blink { 50% { opacity: 0; } }
+
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+    .facts {
+      display: flex;
+      gap: 8px 16px;
+      flex-wrap: wrap;
+      margin-top: 20px;
       color: var(--muted);
-      font-size: 0.85rem;
-      letter-spacing: 0.35em;
-      text-transform: uppercase;
-      margin-top: -18px;
+      font: 500 0.82rem var(--mono);
     }
-    h1 { font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.15; letter-spacing: -0.02em; }
-    .pitch { color: var(--muted); font-size: 1.1rem; max-width: 42rem; margin: 16px auto 0; }
-    .badges { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
-    .downloads { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
     .btn {
       display: inline-flex;
       align-items: center;
@@ -165,216 +303,198 @@
       border-radius: 10px;
       background: var(--surface);
       color: var(--text);
-      font-size: 1rem;
-      font-weight: 600;
+      font: 500 0.95rem var(--sans);
       text-decoration: none;
+      transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
     }
+    .btn:hover { border-color: #3b4a6b; }
+    .btn:active { transform: scale(0.98); }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-    .btn-ghost { background: transparent; font-weight: 400; color: var(--muted); }
+    .btn-primary:hover { background: #6cb0ff; border-color: #6cb0ff; }
+    .btn-ghost { background: transparent; font-weight: 500; color: var(--muted); }
+    .btn-ghost:hover { color: var(--text); }
 
-    /* Terminal windows: the wizard demo and the install commands. */
-    .demo-frame { margin: 36px auto 0; max-width: 900px; }
-    .terminal {
-      text-align: left;
+    /* Install dropdown: the button copies the command for the picked OS. */
+    .dropdown { position: relative; display: inline-flex; }
+    .dd-label { display: inline-flex; }
+    .dd-caret { margin-left: 8px; font-size: 0.7em; opacity: 0.65; }
+    .dd-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      min-width: 224px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
-      overflow: hidden;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+      padding: 4px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      z-index: 60;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.16s var(--ease), transform 0.16s var(--ease);
     }
-    .terminal-bar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 9px 12px;
-      background: var(--bg);
-      border-bottom: 1px solid var(--border);
-    }
-    .terminal-bar .dot { width: 11px; height: 11px; border-radius: 50%; }
-    .dot-red { background: #ff5f57; }
-    .dot-yellow { background: #febc2e; }
-    .dot-green { background: #28c840; }
-    .terminal-bar .term-title {
-      margin-left: 6px;
-      color: var(--muted);
-      font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    .copy-btn {
-      margin-left: auto;
-      display: inline-flex;
-      align-items: center;
-      min-height: 30px;
-      padding: 4px 12px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
+    .dd-menu[hidden] { display: none; }
+    .dd-menu.open { opacity: 1; transform: none; }
+    .dd-menu button {
+      display: block;
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 12px;
+      text-align: left;
+      font: 500 0.9rem var(--sans);
+      color: var(--text);
+      background: transparent;
+      border: 0;
       border-radius: 6px;
       cursor: pointer;
     }
-    .copy-btn:hover { color: var(--text); border-color: #3b4552; }
-    .copy-btn.copied { color: var(--accent); border-color: var(--accent); }
-    .terminal pre {
-      margin: 0;
-      padding: 14px 16px;
-      overflow-x: auto;
-      font: 13.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    .terminal .prompt { color: var(--accent); user-select: none; }
-    .terminal code { color: var(--text); }
-    .terminal .t-dim { color: var(--muted); }
-    .terminal .t-ok { color: #3fb950; }
-    .terminal .t-err { color: #f85149; }
-    .terminal .t-sel { color: var(--accent); }
+    .dd-menu button:hover { background: rgba(255, 255, 255, 0.05); }
+    /* The CTA dropdown sits centered, so its menu centers under it too. */
+    .cta .dd-menu { left: 50%; margin-left: -112px; }
 
+    /* Section headings. */
+    .section-head { max-width: 46rem; margin-bottom: 32px; }
+    .section-head h2 {
+      font-size: clamp(1.45rem, 3vw, 1.85rem);
+      letter-spacing: -0.01em;
+    }
+    .section-head p { color: var(--soft); margin-top: 12px; font-size: 0.98rem; }
+    .section-head a { color: var(--accent); text-decoration: none; }
+    .section-head a:hover { text-decoration: underline; }
+
+    /* Features: styled like the CLI's own check report. */
     .features {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-      padding-top: 48px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 40px;
+      padding-top: 80px;
     }
-    .feature {
+    .feat {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 4px 14px;
+      padding: 16px 0;
+      border-top: 1px solid #1c2432;
+    }
+    .feat .mark {
+      color: var(--ok);
+      font: 500 1rem var(--mono);
+      line-height: 1.65;
+    }
+    .feat h3 { font-size: 1.04rem; line-height: 1.65; }
+    .feat h3 code {
+      font: 500 0.94em var(--mono);
+    }
+    .feat p {
+      grid-column: 2;
+      color: var(--soft);
+      font-size: 0.93rem;
+    }
+    .feat p code {
+      font: 500 0.94em var(--mono);
+    }
+    @media (max-width: 860px) {
+      .features { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* Documentation links: quiet rows, not cards. */
+    .docs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 40px;
+      padding-top: 96px;
+    }
+    .doc-row {
+      display: block;
+      padding: 16px 0;
+      border-top: 1px solid #1c2432;
+      text-decoration: none;
+    }
+    .doc-row h3 { font-size: 0.98rem; transition: color 0.16s var(--ease); }
+    .doc-row:hover h3 { color: var(--accent); }
+    .doc-row h3::after {
+      content: " ↗";
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .doc-row p { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+    @media (max-width: 860px) {
+      .docs { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* Status: the project is finished. */
+    .status { padding-top: 96px; }
+    .status-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 40px;
+      align-items: center;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
+      border-radius: 14px;
+      padding: 32px;
     }
-    .feature-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .feature-head h2 { font-size: 1.05rem; margin: 0; }
-    .feature-head svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
-    .feature p { color: var(--muted); font-size: 0.95rem; }
-    .feature code {
-      color: var(--accent);
-      font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-
-    .install-cli { padding-top: 48px; padding-bottom: 8px; }
-    .install-cli .cli-inner { max-width: 640px; margin: 0 auto; text-align: center; }
-    .install-cli h2, .channels h2 {
-      font-size: 1.05rem;
-      margin-bottom: 8px;
-      text-align: center;
-    }
-    .install-cli p { color: var(--muted); font-size: 0.95rem; }
-    .install-cli .note { font-size: 0.85rem; margin-top: 12px; }
-    .install-cli a { color: var(--accent); text-decoration: none; }
-    .channels {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-      padding-top: 24px;
-      padding-bottom: 8px;
-    }
-    .channel h3 {
-      font-size: 0.85rem;
-      color: var(--muted);
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      margin-bottom: 8px;
-    }
-    .channel .terminal pre { font-size: 12.5px; }
-    .channel .note { color: var(--muted); font-size: 0.82rem; margin-top: 8px; }
-
-    .roadmap { padding-top: 40px; padding-bottom: 24px; }
-    .roadmap > h2 {
-      font-size: clamp(1.4rem, 3vw, 1.8rem);
-      letter-spacing: -0.01em;
-      text-align: center;
-      margin-bottom: 8px;
-    }
-    .roadmap > .section-lead {
-      color: var(--muted);
-      text-align: center;
-      max-width: 46rem;
-      margin: 0 auto 28px;
-      font-size: 0.98rem;
-    }
-    .timeline { max-width: 760px; margin: 0 auto; display: grid; gap: 10px; }
-    .timeline-item {
-      display: flex;
-      gap: 16px;
-      align-items: baseline;
-      background: var(--surface);
+    .status-report {
+      font: 13px/1.9 var(--mono);
+      background: var(--bg-deep);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px 18px;
+      padding: 16px 20px;
     }
-    .timeline-item .version {
-      flex: none;
-      min-width: 88px;
-      font: 700 0.9rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    .status-report .dim { color: var(--muted); }
+    .status-report .t-ok { color: var(--ok); font-weight: 700; }
+    .status-text h2 { font-size: clamp(1.45rem, 3vw, 1.8rem); letter-spacing: -0.01em; }
+    .status-text p { color: var(--soft); margin-top: 12px; font-size: 0.97rem; }
+    .status-text .status-link {
+      display: inline-block;
+      margin-top: 16px;
       color: var(--accent);
+      font-weight: 500;
+      text-decoration: none;
     }
-    .timeline-item .what { color: var(--muted); font-size: 0.93rem; }
-    .timeline-item .what strong { color: var(--text); font-weight: 600; }
-    .timeline-item .what code {
-      color: var(--accent);
-      font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    .status-text .status-link:hover { text-decoration: underline; }
+    @media (max-width: 860px) {
+      .status-card { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 24px; }
     }
-    .timeline-item.now { border-color: var(--accent); }
-    .timeline-item.now .version::after {
-      content: " · current";
-      font-weight: 400;
-      font-size: 0.72rem;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-    .timeline-item.next .version { color: var(--muted); }
 
-    .cta { text-align: center; padding-top: 56px; padding-bottom: 8px; }
-    .cta h2 { font-size: clamp(1.3rem, 3vw, 1.7rem); letter-spacing: -0.01em; }
-    .cta p { color: var(--muted); margin-top: 8px; }
-    .cta-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+    .cta { text-align: center; padding-top: 96px; padding-bottom: 8px; }
+    .cta h2 { font-size: clamp(1.4rem, 3vw, 1.8rem); letter-spacing: -0.01em; }
+    .cta p { color: var(--soft); margin-top: 12px; }
+    .cta-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
 
     footer {
+      max-width: 1120px;
+      margin: 0 auto;
       text-align: center;
       color: var(--muted);
       font-size: 0.9rem;
-      padding-top: 24px;
-      padding-bottom: 40px;
+      padding-top: 40px;
+      padding-bottom: 48px;
+      padding-left: max(24px, env(safe-area-inset-left));
+      padding-right: max(24px, env(safe-area-inset-right));
     }
     footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+    footer .final { margin-top: 8px; font: 500 0.8rem var(--mono); color: var(--muted); }
 
-    /* Motion: subtle, JS-gated (no JS = everything visible), reduced-motion
-       users get content instantly with zero transitions. */
+    /* Motion: one page-load moment (the typing terminal); sections fade in
+       on scroll only when JS runs. No-JS and reduced-motion users see
+       everything instantly, static. */
     html { scroll-behavior: smooth; }
     .js .reveal {
       opacity: 0;
-      transform: translateY(14px);
-      transition: opacity 0.6s ease, transform 0.6s ease;
+      transform: translateY(10px);
+      transition: opacity 0.42s var(--ease), transform 0.42s var(--ease);
     }
     .js .reveal.in { opacity: 1; transform: none; }
-    .js .reveal-delay-1 { transition-delay: 0.08s; }
-    .js .reveal-delay-2 { transition-delay: 0.16s; }
-    .js .reveal-delay-3 { transition-delay: 0.24s; }
-    .feature, .btn, .icon-btn, .copy-btn {
-      transition: transform 0.18s ease, border-color 0.18s ease,
-                  box-shadow 0.18s ease, background 0.18s ease, color 0.18s ease;
-    }
-    .feature:hover {
-      transform: translateY(-3px);
-      border-color: #3b4552;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-    }
-    .btn:hover, .icon-btn:hover { border-color: #3b4552; }
-    .btn:active, .icon-btn:active, .copy-btn:active { transform: scale(0.98); }
-    .btn:focus-visible, .icon-btn:focus-visible, .copy-btn:focus-visible,
-    .nav-links a:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
+    .btn:active, .icon-btn:active, .copy-btn:active, .tab:active { transform: scale(0.98); }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .js .reveal { opacity: 1; transform: none; transition: none; }
-      .feature:hover, .btn:active, .icon-btn:active { transform: none; }
-      .brand .caret { animation: none; }
+      .dd-menu { transition: none; }
+      .btn:active, .icon-btn:active, .copy-btn:active, .tab:active { transform: none; }
     }
     @media (max-width: 720px) {
-      .features, .channels { grid-template-columns: minmax(0, 1fr); }
-      .hero { padding-top: 32px; }
-      .banner-sub { margin-top: -8px; }
       /* Long install commands wrap instead of scrolling sideways on phones.
          CSS wrapping inserts no characters, so Copy still yields the full
          one-line command. */
@@ -383,10 +503,7 @@
         overflow-wrap: anywhere;
         font-size: 12px;
       }
-      .demo-frame .terminal pre { font-size: 11px; }
-    }
-    @media (max-width: 400px) {
-      .banner-sub { letter-spacing: 0.18em; }
+      .demo-frame .terminal pre { font-size: 10.5px; min-height: 0; }
     }
   </style>
   <script>document.documentElement.classList.add("js");</script>
@@ -394,11 +511,11 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="https://github.com/CrystalPlatforms/ADM-CLI">adm<span class="caret" aria-hidden="true"></span></a>
+    <a class="brand" href="https://github.com/CrystalPlatforms/ADM-CLI">adm<span class="ver">v0.5.0</span></a>
     <nav class="nav-links" aria-label="Page sections">
       <a href="#features">Features</a>
-      <a href="#install">Install</a>
-      <a href="#roadmap">Roadmap</a>
+      <a href="#docs">Docs</a>
+      <a href="#status">Status</a>
     </nav>
     <div class="header-actions">
       <a class="icon-btn" href="https://github.com/CrystalPlatforms/ADM-CLI" aria-label="ADM CLI on GitHub" target="_blank" rel="noopener">
@@ -411,41 +528,73 @@
   </header>
 
   <main id="main">
-  <section class="hero">
-    <div class="banner-wrap reveal">
-      <pre class="banner" aria-hidden="true">
+  <section class="hero wrap">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <h1>A fresh machine to a <span class="accent">working dev environment</span> in one command</h1>
 
-
-    <span class="hl">#</span><span class="hl">#</span>        <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>       <span class="hl">#</span><span class="hl">#</span>              .......    ..        .........
-   <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>       <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
-  <span class="hl">#</span><span class="hl">#</span>  <span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
-  <span class="hl">#</span><span class="hl">#</span>  <span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span> <span class="hl">#</span><span class="hl">#</span> <span class="hl">#</span><span class="hl">#</span> <span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
- <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span>  <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>  <span class="hl">#</span><span class="hl">#</span>   ......    ..          ..           ...
- <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
-<span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>     <span class="hl">#</span><span class="hl">#</span>   <span class="hl">#</span><span class="hl">#</span>       <span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
-<span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span>       <span class="hl">#</span><span class="hl">#</span>             ..          ..           ...
-<span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>    <span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span><span class="hl">#</span>      <span class="hl">#</span><span class="hl">#</span>       <span class="hl">#</span><span class="hl">#</span>              .......    .......   .........</pre>
-    </div>
-    <p class="banner-sub reveal">hours to minutes</p>
-    <h1 class="reveal">A fresh machine to a working dev environment, in one command</h1>
-    <p class="pitch reveal">Run <code style="color:var(--accent)">adm</code> on a machine you just unboxed, pick tool categories on one screen, and ADM installs each tool the right way for your system: distribution, package manager, architecture and shell. Then it shows a check/cross report. No Node.js needed.</p>
-    <div class="badges reveal reveal-delay-1">
-      <img src="https://img.shields.io/github/v/release/CrystalPlatforms/ADM-CLI?label=release" alt="Latest release" height="20">
-      <img src="https://img.shields.io/github/license/CrystalPlatforms/ADM-CLI" alt="License: MIT" height="20">
-      <img src="https://img.shields.io/github/downloads/CrystalPlatforms/ADM-CLI/total" alt="Total downloads" height="20">
-    </div>
-    <div class="downloads reveal reveal-delay-2">
-      <a class="btn btn-primary" href="#install">Install ADM</a>
-      <a class="btn btn-ghost" href="https://github.com/CrystalPlatforms/ADM-CLI" target="_blank" rel="noopener">Star on GitHub</a>
-    </div>
-
-    <figure class="demo-frame reveal reveal-delay-3">
-      <div class="terminal">
-        <div class="terminal-bar">
-          <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
-          <span class="term-title">adm</span>
+        <div class="install-widget" id="install">
+          <h2 class="visually-hidden" id="install-heading">Install ADM</h2>
+          <div class="tabs" role="tablist" aria-labelledby="install-heading">
+            <button class="tab" role="tab" id="tab-unix" aria-controls="panel-unix" aria-selected="true">macOS / Linux</button>
+            <button class="tab" role="tab" id="tab-win" aria-controls="panel-win" aria-selected="false" tabindex="-1">Windows</button>
+            <button class="tab" role="tab" id="tab-pkg" aria-controls="panel-pkg" aria-selected="false" tabindex="-1">.deb / .rpm</button>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="panel-unix" aria-labelledby="tab-unix">
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+                <span class="term-title">sh</span>
+                <button class="copy-btn" type="button" data-copy aria-live="polite" aria-label="Copy the macOS and Linux install command">Copy</button>
+              </div>
+              <pre translate="no"><span class="prompt" aria-hidden="true">$ </span><code translate="no">curl -fsSL https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/installer.sh | sh</code></pre>
+            </div>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="panel-win" aria-labelledby="tab-win" hidden>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+                <span class="term-title">PowerShell</span>
+                <button class="copy-btn" type="button" data-copy aria-live="polite" aria-label="Copy the Windows install command">Copy</button>
+              </div>
+              <pre translate="no"><code translate="no">irm https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/install.ps1 | iex</code></pre>
+            </div>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="panel-pkg" aria-labelledby="tab-pkg" hidden>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+                <span class="term-title">sh</span>
+                <button class="copy-btn" type="button" data-copy aria-live="polite" aria-label="Copy the Debian install command">Copy</button>
+              </div>
+              <pre translate="no"><span class="prompt" aria-hidden="true">$ </span><code translate="no">sudo dpkg -i adm_0.5.0_amd64.deb</code></pre>
+            </div>
+          </div>
+          <noscript><style>.tabs { display: none; } .tabpanel[hidden] { display: block; }</style></noscript>
         </div>
-        <pre aria-label="Example adm run: category picker followed by the install report"><code><span class="prompt">$ </span>adm
+
+        <div class="hero-actions">
+          <div class="dropdown">
+            <button class="btn btn-primary" type="button" data-dd-toggle aria-haspopup="true" aria-expanded="false">
+              <span class="dd-label" aria-live="polite">Install ADM</span><span class="dd-caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="dd-menu" role="menu" aria-label="Copy install command" hidden>
+              <button type="button" role="menuitem" data-copy-cmd="panel-unix">Copy · macOS / Linux</button>
+              <button type="button" role="menuitem" data-copy-cmd="panel-win">Copy · Windows</button>
+            </div>
+          </div>
+          <a class="btn btn-ghost" href="https://github.com/CrystalPlatforms/ADM-CLI" target="_blank" rel="noopener">Star on GitHub</a>
+        </div>
+        <p class="facts">277 tools · 11 categories · macOS, Linux &amp; Windows · MIT</p>
+      </div>
+
+      <figure class="demo-frame">
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+            <span class="term-title">adm · demo</span>
+          </div>
+          <pre translate="no" aria-label="Example adm run: category picker followed by the install report"><code id="demo-code"><span class="prompt">$ </span>adm
 
 <span class="t-dim">macOS 15 · arm64 · Homebrew · zsh</span>
 
@@ -464,153 +613,133 @@
 <span class="t-ok">✓</span> gh           installed · git identity set
 <span class="t-ok">✓</span> pnpm         installed via npm
 <span class="t-err">✗</span> docker       no automatic route here
-<span class="t-dim">             run: brew install --cask docker</span></code></pre>
-      </div>
-      <figcaption class="visually-hidden">The adm wizard: category picker on one screen, then the install report</figcaption>
-    </figure>
-  </section>
-
-  <section class="features" id="features">
-    <div class="feature reveal">
-      <div class="feature-head">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-        <h2>One wizard, the whole stack</h2>
-      </div>
-      <p><code>adm</code> with no arguments shows all 11 categories on a single screen: JavaScript, Python, Go, Rust, JVM, .NET, Ruby, PHP, C/C++, DevOps and AI. Multi-select, confirm, done. The catalog carries 277&nbsp;tools.</p>
-    </div>
-    <div class="feature reveal">
-      <div class="feature-head">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-        <h2>Speaks your system’s dialect</h2>
-      </div>
-      <p>ADM detects the OS, distribution, package manager, architecture and shell, then installs each tool through the right channel for that combination. A missing manager is not a dead end: ADM asks once — “yarn requires npm, install it?” — and orders the installs correctly. It never installs a manager without your per-run say-so.</p>
-    </div>
-    <div class="feature reveal">
-      <div class="feature-head">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        <h2>Errors that help</h2>
-      </div>
-      <p>Every failure message is actionable. A typo in a command suggests the closest match, a failed install prints the exact command to run, and an upgrade problem states whether the old version was restored.</p>
-    </div>
-    <div class="feature reveal">
-      <div class="feature-head">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16"/><path d="M9 12h11"/></svg>
-        <h2>No Node.js needed</h2>
-      </div>
-      <p>The recommended install is a portable bundle that carries its own private Node runtime inside <code>~/.adm</code>. A fresh machine needs nothing but curl. The same bundle also ships as native <code>.deb</code> / <code>.rpm</code> packages.</p>
-    </div>
-    <div class="feature reveal">
-      <div class="feature-head">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-        <h2>Built for CI and agents</h2>
-      </div>
-      <p><code>ADM_TOOLS="git,jq"</code> before <code>adm</code> installs a known list with zero prompts, and never hangs on a TTY check. Add <code>ADM_DRY_RUN=1</code> to print the plan first, or <code>adm config --json</code> for a machine-readable environment report.</p>
-    </div>
-    <div class="feature reveal">
-      <div class="feature-head">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        <h2>Upgrades with a safety net</h2>
-      </div>
-      <p><code>adm upgrade</code> downloads the new bundle, verifies its sha256, and swaps it in atomically. The old version is backed up, and a failure mid-flight rolls everything back, so the previous install stays intact.</p>
-    </div>
-    <div class="feature reveal">
-      <div class="feature-head">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
-        <h2><code>adm tools</code>, the inventory</h2>
-      </div>
-      <p>A full-screen TUI listing what is installed across the package managers it knows about. Fuzzy search narrows the list, a side panel shows tool details, and keys rescan, reinstall or reveal where a tool came from. Want one tool without the wizard? <code>adm tools install git</code>.</p>
-    </div>
-    <div class="feature reveal">
-      <div class="feature-head">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        <h2>Dotfiles in one command</h2>
-      </div>
-      <p><code>adm dotfiles sync</code> pulls your dotfiles from a git repo straight into your home directory. <code>--only</code> syncs a subset, <code>--copy</code> writes real files instead of links, and the wizard offers to set your git identity right after it installs git.</p>
-    </div>
-    <div class="feature reveal">
-      <div class="feature-head">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <h2><code>adm doctor</code>, the checkup</h2>
-      </div>
-      <p>Something broke and you cannot tell what. <code>adm doctor</code> scans the installation and the environment, then names the problem: a launcher file gone missing, registry entries pointing at binaries that vanished, PATH duplicates and dead directories, two nodes fighting over one command. It is read-only and it fixes nothing itself; every finding ends with a copyable command that you run when you decide to.</p>
-    </div>
-  </section>
-
-  <section class="install-cli reveal" id="install">
-    <div class="cli-inner">
-      <h2>Install ADM</h2>
-      <p>macOS and Linux: one curl command. The bundle lands in <code>~/.adm</code> with its own private Node runtime, and the <code>adm</code> launcher goes on your PATH. No sudo.</p>
-      <div class="terminal">
-        <div class="terminal-bar">
-          <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
-          <span class="term-title">sh</span>
-          <button class="copy-btn" type="button" data-copy aria-label="Copy the install command">Copy</button>
+<span class="t-dim">               run: brew install --cask docker</span></code><span class="type-cursor" aria-hidden="true"></span></pre>
         </div>
-        <pre><span class="prompt" aria-hidden="true">$ </span><code>curl -fsSL https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/installer.sh | sh</code></pre>
-      </div>
-      <p class="note">Look before you leap: append <code>-- --dry-run</code> to preview what it would do. Tab completion for bash, zsh, fish and PowerShell is wired automatically — and removed again by <code>adm uninstall</code>. Full details in the <a href="https://github.com/CrystalPlatforms/ADM-CLI#install" target="_blank" rel="noopener">README</a>.</p>
+        <figcaption class="visually-hidden">The adm wizard: category picker on one screen, then the install report</figcaption>
+      </figure>
     </div>
   </section>
 
-  <section class="channels">
-    <div class="channel reveal">
-      <h3>Windows</h3>
-      <div class="terminal">
-        <div class="terminal-bar">
-          <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
-          <span class="term-title">PowerShell</span>
-          <button class="copy-btn" type="button" data-copy aria-label="Copy the Windows install command">Copy</button>
-        </div>
-        <pre><code>irm https://raw.githubusercontent.com/CrystalPlatforms/ADM-CLI/main/scripts/install.ps1 | iex</code></pre>
-      </div>
-      <p class="note">Same bundle, same private Node. The <code>adm.exe</code> launcher lands in a folder that is already on your user PATH, and Tab completion is wired for PowerShell automatically.</p>
+  <section class="features wrap reveal" id="features">
+    <div class="section-head">
+      <h2>What one command covers</h2>
+      <p>Every feature below shipped in a release. Nothing here is promised; it all exists today, on all three operating systems.</p>
     </div>
-    <div class="channel reveal">
-      <h3>Linux · .deb / .rpm</h3>
-      <div class="terminal">
-        <div class="terminal-bar">
-          <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
-          <span class="term-title">sh</span>
-          <button class="copy-btn" type="button" data-copy aria-label="Copy the Debian install command">Copy</button>
-        </div>
-        <pre><code>sudo dpkg -i adm_0.5.0_amd64.deb</code></pre>
-      </div>
-      <p class="note">The same portable bundle, packaged under <code>/opt/adm</code> with a launcher in <code>/usr/local/bin/adm</code> — every release ships <code>.deb</code> and <code>.rpm</code> for amd64 and arm64 on the <a href="https://github.com/CrystalPlatforms/ADM-CLI/releases" target="_blank" rel="noopener">Releases</a> page.</p>
+    <div class="feat">
+      <span class="mark" aria-hidden="true">✓</span>
+      <h3>One wizard, the whole stack</h3>
+      <p><code translate="no">adm</code> with no arguments shows all 11 categories on a single screen: JavaScript, Python, Go, Rust, JVM, .NET, Ruby, PHP, C/C++, DevOps and AI. Multi-select, confirm, done. The catalog carries 277&nbsp;tools.</p>
     </div>
-  </section>
-
-  <section class="roadmap reveal" id="roadmap">
-    <h2>Roadmap</h2>
-    <p class="section-lead">Where ADM is, and where it goes next. Everything shipped lives in <a href="https://github.com/CrystalPlatforms/ADM-CLI/releases" target="_blank" rel="noopener">GitHub Releases</a>.</p>
-    <div class="timeline">
-      <div class="timeline-item">
-        <span class="version">v0.3.0</span>
-        <span class="what"><strong>adm upgrade</strong> with sha256 verification, atomic swap and rollback; the wizard gains reinstall/retry and a cached report.</span>
-      </div>
-      <div class="timeline-item">
-        <span class="version">v0.4.0</span>
-        <span class="what"><strong>adm tools</strong>: a full-screen TUI inventory from three package-manager sources, parallel scan, side panel and a fuzzy search bar.</span>
-      </div>
-      <div class="timeline-item">
-        <span class="version">v0.4.1–.2</span>
-        <span class="what">The fresh-machine story, end to end: <strong>manager detection and consent</strong> instead of assumptions, one installer story (<code>curl | sh</code> / <code>irm | iex</code>), Tab completion wired by the installers, <code>adm tools install</code>, native <code>.deb</code>/<code>.rpm</code>.</span>
-      </div>
-      <div class="timeline-item now">
-        <span class="version">v0.5.0</span>
-        <span class="what"><strong>adm doctor</strong>: a read-only health scan, nine checks across the install and environment scopes. A copyable fix command under every finding, <code>--json</code> with a frozen schema and exit codes 0/1/2 for CI, and a saved <code>doctor-last.json</code> ready to attach to a bug report.</span>
-      </div>
-      <div class="timeline-item next">
-        <span class="version">later</span>
-        <span class="what">Native packages for more distros.</span>
-      </div>
+    <div class="feat">
+      <span class="mark" aria-hidden="true">✓</span>
+      <h3>Speaks your system's dialect</h3>
+      <p>ADM detects the OS, distribution, package manager, architecture and shell, then installs each tool through the right channel for that combination. A missing manager is not a dead end: ADM asks once ("yarn requires npm, install it?") and orders the installs correctly. It never installs a manager without your per-run say-so.</p>
+    </div>
+    <div class="feat">
+      <span class="mark" aria-hidden="true">✓</span>
+      <h3>Errors that help</h3>
+      <p>A typo in a command suggests the closest match, a failed install prints the exact command to run, and an upgrade problem states whether the old version was restored.</p>
+    </div>
+    <div class="feat">
+      <span class="mark" aria-hidden="true">✓</span>
+      <h3>No Node.js needed</h3>
+      <p>The portable bundle carries its own private Node runtime inside <code translate="no">~/.adm</code>. A fresh machine needs nothing but curl, or PowerShell on Windows. Every release also ships native <code translate="no">.deb</code> and <code translate="no">.rpm</code> packages.</p>
+    </div>
+    <div class="feat">
+      <span class="mark" aria-hidden="true">✓</span>
+      <h3>Built for CI and agents</h3>
+      <p><code translate="no">ADM_TOOLS="git,jq"</code> before <code translate="no">adm</code> installs a known list with zero prompts and never hangs on a TTY check. Add <code translate="no">ADM_DRY_RUN=1</code> to print the plan first, or <code translate="no">adm config --json</code> for a machine-readable environment report.</p>
+    </div>
+    <div class="feat">
+      <span class="mark" aria-hidden="true">✓</span>
+      <h3>Upgrades with a safety net</h3>
+      <p><code translate="no">adm upgrade</code> downloads the new bundle, verifies its sha256, and swaps it in atomically. A failure mid-flight rolls everything back, so the previous install stays intact.</p>
+    </div>
+    <div class="feat">
+      <span class="mark" aria-hidden="true">✓</span>
+      <h3><code translate="no">adm tools</code>, the inventory</h3>
+      <p>A full-screen TUI listing what is installed across the package managers it knows about. Fuzzy search narrows the list, a side panel shows tool details, and keys rescan, reinstall or reveal where a tool came from. Want one tool without the wizard? <code translate="no">adm tools install git</code>.</p>
+    </div>
+    <div class="feat">
+      <span class="mark" aria-hidden="true">✓</span>
+      <h3>Dotfiles in one command</h3>
+      <p><code translate="no">adm dotfiles sync</code> pulls your dotfiles from a git repo straight into your home directory. <code translate="no">--only</code> syncs a subset, <code translate="no">--copy</code> writes real files instead of links, and the wizard offers to set your git identity right after it installs git.</p>
+    </div>
+    <div class="feat">
+      <span class="mark" aria-hidden="true">✓</span>
+      <h3><code translate="no">adm doctor</code>, the checkup</h3>
+      <p>Something broke and you cannot tell what. <code translate="no">adm doctor</code> scans the installation and the environment, then names the problem: a launcher file gone missing, registry entries pointing at binaries that vanished, PATH duplicates, two nodes fighting over one command. It is read-only; every finding ends with a copyable command that you run when you decide to.</p>
     </div>
   </section>
 
-  <section class="cta reveal">
+  <section class="docs wrap reveal" id="docs">
+    <div class="section-head">
+      <h2>Documentation</h2>
+      <p>The <a href="https://github.com/CrystalPlatforms/ADM-CLI#readme" target="_blank" rel="noopener">README</a> is the full manual. The sections people open most:</p>
+    </div>
+    <a class="doc-row" href="https://github.com/CrystalPlatforms/ADM-CLI#install" target="_blank" rel="noopener">
+      <h3>Install</h3>
+      <p>Every channel: curl, PowerShell, .deb/.rpm, what each one touches and how to undo it.</p>
+    </a>
+    <a class="doc-row" href="https://github.com/CrystalPlatforms/ADM-CLI#the-wizard" target="_blank" rel="noopener">
+      <h3>The wizard</h3>
+      <p>How categories, manager consent and the final report work, step by step.</p>
+    </a>
+    <a class="doc-row" href="https://github.com/CrystalPlatforms/ADM-CLI#commands" target="_blank" rel="noopener">
+      <h3>Commands and flags</h3>
+      <p>The full CLI surface: every command, alias and flag with its summary.</p>
+    </a>
+    <a class="doc-row" href="https://github.com/CrystalPlatforms/ADM-CLI#environment-hooks" target="_blank" rel="noopener">
+      <h3>Environment hooks</h3>
+      <p><code translate="no">ADM_TOOLS</code>, <code translate="no">ADM_DRY_RUN</code> and every other variable ADM reads.</p>
+    </a>
+    <a class="doc-row" href="https://github.com/CrystalPlatforms/ADM-CLI#automation-ci--agents" target="_blank" rel="noopener">
+      <h3>Automation for CI and agents</h3>
+      <p>Non-interactive runs, dry-run plans, JSON output and exit codes you can script against.</p>
+    </a>
+    <a class="doc-row" href="https://github.com/CrystalPlatforms/ADM-CLI#self-update" target="_blank" rel="noopener">
+      <h3>Self-update</h3>
+      <p>How <code translate="no">adm upgrade</code> verifies, swaps and rolls back, and how channels are detected.</p>
+    </a>
+    <a class="doc-row" href="https://github.com/CrystalPlatforms/ADM-CLI#exit-codes" target="_blank" rel="noopener">
+      <h3>Exit codes</h3>
+      <p>0, 1 and 2, plus the <code translate="no">adm doctor</code> codes, for scripts and CI gates.</p>
+    </a>
+    <a class="doc-row" href="https://github.com/CrystalPlatforms/ADM-CLI#manual-tools" target="_blank" rel="noopener">
+      <h3>Manual tools</h3>
+      <p>For tools without a package-manager route: tarballs, local directories and script installers.</p>
+    </a>
+  </section>
+
+  <section class="status wrap reveal" id="status">
+    <div class="status-card">
+      <div class="status-report" aria-hidden="true">
+        <p><span class="t-ok">✓</span> macOS, Linux, Windows</p>
+        <p><span class="t-ok">✓</span> 277 tools in 11 categories</p>
+        <p><span class="t-ok">✓</span> wizard, tools TUI, doctor, upgrade, dotfiles</p>
+        <p class="dim"><span class="t-dim">○</span> roadmap closed at v0.5.0</p>
+      </div>
+      <div class="status-text">
+        <h2>ADM is finished</h2>
+        <p>v0.5.0 completes the plan this project started with, so development stops here. Nothing is taken away: the CLI keeps working exactly as shipped, and every release stays downloadable on GitHub.</p>
+        <a class="status-link" href="https://github.com/CrystalPlatforms/ADM-CLI/releases" target="_blank" rel="noopener">Browse the releases</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta wrap reveal">
     <h2>Fresh machine waiting?</h2>
-    <p>Free and open source, MIT licensed. One command between you and a working setup.</p>
+    <p>Free and open source under the MIT license. The install command is one screen up.</p>
     <div class="cta-actions">
-      <a class="btn btn-primary" href="#install">Install ADM</a>
+      <div class="dropdown">
+        <button class="btn btn-primary" type="button" data-dd-toggle aria-haspopup="true" aria-expanded="false">
+          <span class="dd-label" aria-live="polite">Install ADM</span><span class="dd-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="dd-menu" role="menu" aria-label="Copy install command" hidden>
+          <button type="button" role="menuitem" data-copy-cmd="panel-unix">Copy · macOS / Linux</button>
+          <button type="button" role="menuitem" data-copy-cmd="panel-win">Copy · Windows</button>
+        </div>
+      </div>
       <a class="btn btn-ghost" href="https://github.com/CrystalPlatforms/ADM-CLI" target="_blank" rel="noopener">Star on GitHub</a>
     </div>
   </section>
@@ -619,6 +748,7 @@
 
   <footer>
     <p><a href="https://github.com/CrystalPlatforms/ADM-CLI">github.com/CrystalPlatforms/ADM-CLI</a> · MIT License · from Crystal Platforms</p>
+    <p class="final">final release v0.5.0 · no further development planned</p>
   </footer>
 
   <script>
@@ -635,41 +765,198 @@
               io.unobserve(en.target);
             }
           });
-        }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+        }, { threshold: 0.1, rootMargin: "0px 0px -40px 0px" });
         revealEls.forEach(function (el) { io.observe(el); });
       } else {
         revealEls.forEach(function (el) { el.classList.add("in"); });
       }
 
+      // Install-channel tabs: click or arrow keys move selection, WAI-ARIA APG
+      // pattern. The selection deep-links in the query string (?channel=win)
+      // so a shared URL opens the right command.
+      var tablist = document.querySelector('[role="tablist"]');
+      if (tablist) {
+        var tabs = Array.prototype.slice.call(tablist.querySelectorAll('[role="tab"]'));
+        function syncChannel(id) {
+          try {
+            var u = new URL(location.href);
+            u.searchParams.set("channel", id);
+            history.replaceState(null, "", u.pathname + "?" + u.searchParams.toString() + u.hash);
+          } catch (e) { /* non-http context; the page works without it */ }
+        }
+        function selectTab(tab, setFocus) {
+          tabs.forEach(function (t) {
+            var on = t === tab;
+            t.setAttribute("aria-selected", on ? "true" : "false");
+            t.tabIndex = on ? 0 : -1;
+            var panel = document.getElementById(t.getAttribute("aria-controls"));
+            if (panel) panel.hidden = !on;
+          });
+          syncChannel(tab.id.replace("tab-", ""));
+          if (setFocus) tab.focus();
+        }
+        tabs.forEach(function (tab, i) {
+          tab.addEventListener("click", function () { selectTab(tab, false); });
+          tab.addEventListener("keydown", function (e) {
+            var next = null;
+            if (e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
+            else if (e.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
+            else if (e.key === "Home") next = tabs[0];
+            else if (e.key === "End") next = tabs[tabs.length - 1];
+            if (next) { e.preventDefault(); selectTab(next, true); }
+          });
+        });
+        var wanted = new URLSearchParams(location.search).get("channel");
+        var initial = tabs.filter(function (t) { return t.id === "tab-" + wanted; })[0];
+        if (initial && initial.getAttribute("aria-selected") !== "true") selectTab(initial, false);
+      }
+
+      // Shared clipboard helper: the Clipboard API when available, a
+      // hidden-selection fallback when not.
+      function copyCode(code, onDone) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code.textContent).then(onDone, function () {});
+        } else {
+          try {
+            var range = document.createRange();
+            range.selectNodeContents(code);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            document.execCommand("copy");
+            sel.removeAllRanges();
+            onDone();
+          } catch (e) { /* clipboard unavailable, the user can still select manually */ }
+        }
+      }
+
       // One-click copy for every terminal that has a Copy button.
       document.querySelectorAll("[data-copy]").forEach(function (btn) {
         btn.addEventListener("click", function () {
-          var code = btn.closest(".terminal").querySelector("pre code");
+          var scope = btn.closest(".tabpanel") || btn.closest(".terminal");
+          var code = scope ? scope.querySelector("pre code") : null;
           if (!code) return;
-          var done = function () {
+          copyCode(code, function () {
             btn.classList.add("copied");
-            btn.textContent = "Copied!";
+            btn.textContent = "Copied";
             setTimeout(function () {
               btn.classList.remove("copied");
               btn.textContent = "Copy";
-            }, 1600);
-          };
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(code.textContent).then(done, function () {});
-          } else {
-            try {
-              var range = document.createRange();
-              range.selectNodeContents(code);
-              var sel = window.getSelection();
-              sel.removeAllRanges();
-              sel.addRange(range);
-              document.execCommand("copy");
-              sel.removeAllRanges();
-              done();
-            } catch (e) { /* clipboard unavailable, the user can still select manually */ }
-          }
+            }, 2000);
+          });
         });
       });
+
+      // Install dropdowns: pick an OS, the command lands on the clipboard.
+      var dropdowns = Array.prototype.slice.call(document.querySelectorAll(".dropdown"));
+      function setMenu(dd, open) {
+        var trigger = dd.querySelector("[data-dd-toggle]");
+        var menu = dd.querySelector(".dd-menu");
+        menu.hidden = !open;
+        menu.classList.toggle("open", open);
+        trigger.setAttribute("aria-expanded", open ? "true" : "false");
+      }
+      function closeAllMenus(except) {
+        dropdowns.forEach(function (dd) {
+          if (dd !== except) setMenu(dd, false);
+        });
+      }
+      dropdowns.forEach(function (dd) {
+        var trigger = dd.querySelector("[data-dd-toggle]");
+        var menu = dd.querySelector(".dd-menu");
+        var items = Array.prototype.slice.call(menu.querySelectorAll("[role=menuitem]"));
+        trigger.addEventListener("click", function () {
+          var willOpen = menu.hidden;
+          closeAllMenus(dd);
+          setMenu(dd, willOpen);
+        });
+        trigger.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            if (menu.hidden) { closeAllMenus(dd); setMenu(dd, true); }
+            items[0].focus();
+          }
+        });
+        menu.addEventListener("keydown", function (e) {
+          var i = items.indexOf(document.activeElement);
+          if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+          else if (e.key === "Escape") { setMenu(dd, false); trigger.focus(); }
+          else if (e.key === "Tab") { setMenu(dd, false); }
+        });
+      });
+      document.addEventListener("click", function (e) {
+        if (!e.target.closest || !e.target.closest(".dropdown")) closeAllMenus();
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeAllMenus();
+      });
+
+      // The dropdown items copy straight from the matching tab panel, so the
+      // button and the widget always carry the same command.
+      document.querySelectorAll("[data-copy-cmd]").forEach(function (item) {
+        item.addEventListener("click", function () {
+          var src = document.getElementById(item.getAttribute("data-copy-cmd"));
+          var code = src ? src.querySelector("pre code") : null;
+          if (!code) return;
+          var dd = item.closest(".dropdown");
+          var label = dd ? dd.querySelector(".dd-label") : null;
+          copyCode(code, function () {
+            closeAllMenus();
+            if (label) {
+              if (!label.dataset.label) label.dataset.label = label.textContent;
+              label.textContent = "Copied";
+              setTimeout(function () { label.textContent = label.dataset.label; }, 2000);
+            }
+          });
+        });
+      });
+
+      // The demo terminal types its own output, character by character,
+      // starting after a short beat. Reduced-motion and no-JS users get the
+      // finished text immediately: it is the same DOM, JS only re-writes it.
+      var codeEl = document.getElementById("demo-code");
+      if (codeEl && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        // Flatten the final markup into (class, text) segments, then walk it
+        // character by character, pausing a beat on every newline.
+        var segs = [];
+        (function walk(node, cls) {
+          Array.prototype.forEach.call(node.childNodes, function (child) {
+            if (child.nodeType === 3) {
+              segs.push({ cls: cls, text: child.nodeValue });
+            } else {
+              walk(child, child.className || cls);
+            }
+          });
+        })(codeEl, "");
+
+        var pre = codeEl.parentNode;
+        // Hold the space so the page does not jump while typing.
+        pre.style.minHeight = pre.offsetHeight + "px";
+        codeEl.textContent = "";
+
+        var cursor = pre.parentNode.querySelector(".type-cursor");
+        var seg = 0, pos = 0, span = null;
+        codeEl.setAttribute("aria-hidden", "true");
+
+        function tick() {
+          if (seg >= segs.length) return;
+          var s = segs[seg];
+          if (!span || span.className !== s.cls) {
+            span = document.createElement("span");
+            if (s.cls) span.className = s.cls;
+            codeEl.appendChild(span);
+          }
+          var ch = s.text.charAt(pos);
+          span.appendChild(document.createTextNode(ch));
+          pos++;
+          if (pos >= s.text.length) { seg++; pos = 0; }
+          var delay = 11;
+          if (ch === "\n") delay = 150;
+          setTimeout(tick, delay);
+        }
+        setTimeout(tick, 600);
+      }
     })();
   </script>
 
