@@ -1,10 +1,10 @@
 const path = require('path');
+const { splitPathEntries } = require('../../platform/path-lookup');
 const {
   finding,
   runtimeNodePath,
   runtimeDirCandidates,
   expectedRuntimeMajor,
-  splitPathEntries,
   normalizeDir,
 } = require('../util');
 

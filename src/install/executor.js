@@ -1,5 +1,5 @@
 const { hintFor } = require('./hints');
-const { repairNpmPrefix, npmBinDir } = require('./npm-prefix');
+const { repairNpmPrefix, npmBinDir, getNpmPrefix } = require('./npm-prefix');
 
 // Executes install-plan entries produced by buildToolPlan (#28) for real
 // (#29). Per tool it returns one of:
@@ -68,8 +68,7 @@ async function isInstalled(entry, opts = {}) {
 // Well-known bin dirs per install method — used for the in-process PATH
 // refresh. Candidates that don't exist on disk are skipped by refreshPath.
 const METHOD_BIN_CANDIDATES = {
-  npm: (entry, ctx) => (ctx.npmBin ? [ctx.npmBin] : []),
-  node: (entry, ctx) => (ctx.npmBin ? [ctx.npmBin] : []),
+  // npm/node resolve dynamically below (repaired prefix ≠ system prefix).
   nvm: () => [], // resolved dynamically via `nvm which current`
   cargo: () => ['~/.cargo/bin'],
   go: () => ['~/go/bin'],
@@ -120,7 +119,6 @@ async function resolveBinDirs(entry, opts = {}) {
   if (entry.method === 'npm' || entry.method === 'node') {
     // A repaired prefix means the bin dir is ~/.npm-global/bin, not the
     // system prefix the process started with.
-    const { getNpmPrefix } = require('./npm-prefix');
     const prefix = opts.npmPrefix || await getNpmPrefix({ execFunc: opts.execFunc, platform });
     const bin = npmBinDir(prefix, platform);
     if (bin) {
@@ -228,11 +226,15 @@ async function installEntry(entry, opts = {}) {
 // Installs a list of entries sequentially, refreshing the in-process PATH
 // after each success. onProgress({ tool, result }) fires per finished tool
 // (the wizard drives its spinner from it); onInstalled fires per successful
-// install (the wizard/router hook the registry up to it).
+// install — by DEFAULT it appends to the installed-tools registry (every
+// install path records; opts.configDir points the registry at the caller's
+// config dir, tests inject their own onInstalled).
 async function executeInstall(entries, opts = {}) {
+  const { appendInstalled } = require('../config/registry');
   const onProgress = opts.onProgress || (() => {});
   const onStart = opts.onStart || (() => {});
-  const onInstalled = opts.onInstalled || null;
+  const onInstalled = opts.onInstalled
+    || (entry => appendInstalled(entry, { configDir: opts.configDir }));
   const results = [];
 
   for (const entry of entries) {

@@ -1,18 +1,21 @@
 const fs = require('fs');
 const path = require('path');
 const chalk = require('chalk');
-const ora = require('ora');
-const { readConfig } = require('../config');
+const { loader } = require('../setup/loader');
+const { readConfig, configDir } = require('../config');
 const { syncDotfiles } = require('../utils/dotfiles-sync');
+const { COMMANDS } = require('../commands');
 
-// `adm dotfiles sync [--repo <url>] [--copy] [--only <name,name>]`
+// The usage line renders from the CLI-surface table (one wording for --help
+// and the flag error).
+const DOTFILES_USAGE = COMMANDS.find(c => c.name === 'dotfiles sync').usage;
+
 // Port of the old logic: clones/pulls the dotfiles repo into ~/.adm/dotfiles,
 // then symlinks (or copies) known files into the home directory.
 async function runDotfilesSync(flags = [], { log, err } = {}) {
   log = log || (s => process.stdout.write(s + '\n'));
   err = err || (s => process.stderr.write(s + '\n'));
-  const configDir = process.env.ADM_CONFIG_DIR || path.join(require('os').homedir(), '.adm');
-  const dotfilesDir = path.join(configDir, 'dotfiles');
+  const dotfilesDir = path.join(configDir(), 'dotfiles');
 
   // ── parse flags ──────────────────────────────────────────────
   const options = {};
@@ -20,7 +23,7 @@ async function runDotfilesSync(flags = [], { log, err } = {}) {
   for (let i = 0; i < flags.length; i++) {
     const f = flags[i];
     if (f === '--help' || f === '-h') {
-      log('Usage: adm dotfiles sync [--repo <url>] [--copy] [--only <name,name>]');
+      log(`Usage: ${DOTFILES_USAGE}`);
       log('');
       log('  --repo <url>      dotfiles git repo (or set dotfiles.repo in the config)');
       log('  --copy            copy files instead of symlinking');
@@ -50,17 +53,18 @@ async function runDotfilesSync(flags = [], { log, err } = {}) {
 
   // ── clone or pull ────────────────────────────────────────────
   const { execFileSync } = require('child_process');
-  const s = ora('Syncing dotfiles...').start();
+  const s = loader('Syncing dotfiles...');
+  s.start();
   try {
     if (fs.existsSync(path.join(dotfilesDir, '.git'))) {
-      s.text = 'Pulling updates...';
+      s.text('Pulling updates...');
       execFileSync('git', ['pull'], { cwd: dotfilesDir, stdio: 'pipe' });
     } else {
       if (fs.existsSync(dotfilesDir)) {
         fs.rmSync(dotfilesDir, { recursive: true, force: true });
       }
-      s.text = 'Cloning dotfiles repo...';
-      fs.mkdirSync(configDir, { recursive: true });
+      s.text('Cloning dotfiles repo...');
+      fs.mkdirSync(path.dirname(dotfilesDir), { recursive: true });
       execFileSync('git', ['clone', repoUrl, dotfilesDir], { stdio: 'pipe' });
     }
     s.succeed('Dotfiles repo ready');
@@ -72,7 +76,6 @@ async function runDotfilesSync(flags = [], { log, err } = {}) {
   // ── sync files ───────────────────────────────────────────────
   log(chalk.bold('\n  Syncing files:'));
   const result = await syncDotfiles({
-    repo: repoUrl,
     copy: options.copy,
     only: options.only,
   });

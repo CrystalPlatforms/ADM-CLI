@@ -2,6 +2,7 @@
 // ready-to-copy command. `hintFor` is pure — no I/O — so tests assert on the
 // exact strings.
 
+const { MANAGERS } = require('../pkg/managers');
 const NPM_PREFIX_FIX = 'mkdir -p ~/.npm-global && npm config set prefix ~/.npm-global';
 
 const HOMEBREW_INSTALL = '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"';
@@ -63,15 +64,11 @@ function hintFor(errorText, ctx = {}) {
   // (winget: "No package found matching input criteria", apt: "Unable to
   // locate package", dnf/pacman/apk/zypper variants).
   if (/no package found matching input criteria|unable to locate package|no matching (packages|package)|target not found|unable to select packages|not found in (the )?repositories/i.test(text)) {
-    const SEARCH = {
-      winget: 'winget search', choco: 'choco search', scoop: 'scoop search',
-      apt: 'apt-cache search', dnf: 'dnf search', pacman: 'pacman -Ss',
-      zypper: 'zypper search', apk: 'apk search', brew: 'brew search',
-    };
+    const search = ctx.manager && MANAGERS[ctx.manager] && MANAGERS[ctx.manager].search;
     lines.push(`This package is not in the ${ctx.manager || 'package manager'} repositories (or the id is different there).`);
-    if (ctx.manager && SEARCH[ctx.manager]) {
+    if (search) {
       lines.push('Find the exact id, then retry — copy & run:');
-      lines.push(`  ${SEARCH[ctx.manager]} <term>`);
+      lines.push(`  ${search} <term>`);
     }
     if (command) lines.push(`Command that failed: ${command}`);
     return lines.join('\n');

@@ -8,12 +8,19 @@
 // reports/ subfolder IS auto-created when the config dir exists.
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
+const { configDir } = require('./config');
 
 // <configDir>/reports — same resolution rules as the registry/config dir.
 function reportsDir(opts = {}) {
-  const dir = opts.configDir || process.env.ADM_CONFIG_DIR || path.join(opts.home || os.homedir(), '.adm');
-  return path.join(dir, 'reports');
+  return path.join(opts.configDir || configDir(), 'reports');
+}
+
+// The report envelope — one format for every kind (untangle #54: four
+// modules hand-assembled `ADM <kind> report — <ISO>`; the format lives here):
+//   ADM <kind> report — <ISO timestamp>
+//   <lines...>
+function reportBody(kind, lines) {
+  return [`ADM ${kind} report — ${new Date().toISOString()}`, ...lines].join('\n') + '\n';
 }
 
 // saveReport(kind, body, opts) → { file } on success, { error } when the
@@ -34,4 +41,4 @@ function saveReport(kind, body, opts = {}) {
   return { file };
 }
 
-module.exports = { saveReport, reportsDir };
+module.exports = { saveReport, reportsDir, reportBody };

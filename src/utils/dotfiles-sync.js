@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const chalk = require('chalk');
-const { handleConflict, createBackup } = require('./file-conflict-handler');
+const { configDir } = require('../config');
+const { handleConflict } = require('./file-conflict-handler');
 
 const DEFAULT_FILES = ['.bashrc', '.zshrc', '.gitconfig', '.ssh/config'];
 
@@ -9,16 +10,13 @@ const DEFAULT_FILES = ['.bashrc', '.zshrc', '.gitconfig', '.ssh/config'];
  * Syncs dotfiles from repo to home directory
  *
  * Options:
- *   repo: string — dotfiles repo path/URL
  *   homeDir: string — home directory (defaults to os.homedir())
  *   copy: boolean — copy instead of symlinking
  *   only: string[] — file filter (without dot, e.g. ['bashrc', 'zshrc'])
  *   files: string[] — file list (with dot, e.g. ['.bashrc'])
- *   onConflict: () => 'skip' | 'backup' — conflict strategy
  */
 async function syncDotfiles(options = {}) {
-  const configDir = process.env.ADM_CONFIG_DIR || path.join(require('os').homedir(), '.adm');
-  const dotfilesDir = path.join(configDir, 'dotfiles');
+  const dotfilesDir = path.join(configDir(), 'dotfiles');
   const homeDir = options.homeDir || process.env.ADM_TEST_HOME || require('os').homedir();
 
   // Determine file list to sync
@@ -46,21 +44,13 @@ async function syncDotfiles(options = {}) {
       fs.mkdirSync(targetDir, { recursive: true });
     }
 
-    // Check for conflict
+    // Check for conflict — conflicts SKIP (a dotfile the user owns is never
+    // silently replaced or deleted)
     const conflict = handleConflict({ targetPath, sourcePath });
     if (conflict === 'conflict') {
-      const strategy = options.onConflict ? options.onConflict(file) : 'skip';
-      if (strategy === 'skip') {
-        result.skipped.push(file);
-        console.log(chalk.yellow(`  ⚠ Skipped ${file} (conflict)`));
-        continue;
-      }
-      if (strategy === 'backup') {
-        createBackup(targetPath);
-        result.backedUp.push(file);
-        fs.unlinkSync(targetPath);
-        console.log(chalk.blue(`  ℹ Backup ${file} → ${file}.backup`));
-      }
+      result.skipped.push(file);
+      console.log(chalk.yellow(`  ⚠ Skipped ${file} (conflict)`));
+      continue;
     }
 
     // Symlink or copy

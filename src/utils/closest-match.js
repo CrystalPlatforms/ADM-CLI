@@ -33,4 +33,4 @@ function closestMatches(input, candidates, maxDistance = 2, limit = 3) {
   return scored.slice(0, limit).map(s => s.candidate);
 }
 
-module.exports = { editDistance, closestMatches };
+module.exports = { closestMatches };

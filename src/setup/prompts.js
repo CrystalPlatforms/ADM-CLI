@@ -256,4 +256,66 @@ function confirmPrompt(options) {
   });
 }
 
-module.exports = { checkboxPrompt, confirmPrompt, eraseFrame };
+// A single-line text prompt on readline (untangle #54: the wizard's git step
+// defaulted to inquirer's input prompt — one more reason a second prompt
+// stack shipped). Readline owns the line editing and echo; ADM writes only
+// the question line. Empty answer → the default. Ctrl+C → rejects with
+// code 'ADM_CANCELLED' (the wizard's guard turns it into a graceful exit 0).
+function inputPrompt(options) {
+  const {
+    message,
+    default: defaultValue = '',
+    validate,
+    stdout = process.stdout,
+    stdin = process.stdin,
+  } = options;
+
+  return new Promise((resolve, reject) => {
+    if (!stdin.isTTY) {
+      reject(new Error('inputPrompt needs a terminal (TTY)'));
+      return;
+    }
+    stdout.write(`${message}${defaultValue ? ` (${defaultValue})` : ''}: `);
+    const readline = require('readline');
+    const rl = readline.createInterface({ input: stdin, output: stdout, terminal: true });
+    const ask = () => {
+      rl.question('', answer => {
+        const value = String(answer ?? '').trim() === '' ? defaultValue : String(answer);
+        if (validate) {
+          const problem = validate(value);
+          if (problem !== true && problem !== undefined) {
+            stdout.write(`${problem}\n`);
+            ask();
+            return;
+          }
+        }
+        rl.close();
+        resolve(value);
+      });
+    };
+    rl.on('SIGINT', () => {
+      rl.close();
+      const e = new Error('cancelled');
+      e.code = 'ADM_CANCELLED';
+      reject(e);
+    });
+    ask();
+  });
+}
+
+// The inquirer-shaped default prompt: a list of { type, name, message,
+// default?, validate? } questions answered one at a time on ADM's own
+// flicker-free stack. Injectable callers (tests) keep passing their mocks.
+async function defaultPrompt(questions) {
+  const answers = {};
+  for (const q of questions) {
+    if (q.type === 'confirm') {
+      answers[q.name] = await confirmPrompt({ message: q.message, defaultValue: q.default });
+    } else {
+      answers[q.name] = await inputPrompt({ message: q.message, default: q.default, validate: q.validate });
+    }
+  }
+  return answers;
+}
+
+module.exports = { checkboxPrompt, confirmPrompt, inputPrompt, defaultPrompt, eraseFrame };

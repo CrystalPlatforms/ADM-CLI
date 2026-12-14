@@ -6,7 +6,8 @@
 
 var NODE_MAJOR_MIN = 20;
 var NPM_PACKAGE = '@crystalplatforms/adm';
-var REPO = 'CrystalPlatforms/ADM-CLI';
+var IDENTITY = require('./identity');
+var REPO = IDENTITY.REPO;
 
 function nodeCheck(versions, majorMin) {
   var min = majorMin || NODE_MAJOR_MIN;
@@ -35,4 +36,4 @@ function nodeCheck(versions, majorMin) {
   return { ok: ok, version: v, major: major, min: min, message: message };
 }
 
-module.exports = { nodeCheck, NODE_MAJOR_MIN, NPM_PACKAGE };
+module.exports = { nodeCheck, NODE_MAJOR_MIN };

@@ -1,18 +1,18 @@
 const chalk = require('chalk');
-const { loadCatalog, getToolsByCategories } = require('./catalog');
+const { loadCatalog, getToolsByCategories, catalogIndex } = require('./catalog');
 const { detectEnvironment } = require('../platform');
 const { probeManagers } = require('../platform/manager-probe');
-const { buildToolPlan, withFallbackRoute } = require('../pkg/builders');
+const { withFallbackRoute } = require('../pkg/builders');
+const { planEntry } = require('../install/plan');
 const { isInstalled, executeInstall } = require('../install/executor');
 const { renderResults } = require('../install/report');
 const { createConsentSession, MANAGER_PROVIDERS, METHOD_MANAGERS, orderByDependencies } = require('../install/consent');
 const { HOMEBREW_INSTALL } = require('../install/hints');
-const { appendInstalled } = require('./registry');
 const { runGitStep } = require('./git-step');
 const { readConfig } = require('../config');
-const { checkboxPrompt, confirmPrompt } = require('./prompts');
+const { checkboxPrompt, confirmPrompt, defaultPrompt } = require('./prompts');
 const { loader } = require('./loader');
-const { saveReport } = require('../reports');
+const { saveReport, reportBody } = require('../reports');
 const { getVersion } = require('../commands/version');
 
 // The interactive setup wizard (#30): banner → Preparing… → categories →
@@ -85,7 +85,7 @@ async function ensureVisible(since, minMs) {
 async function runWizard(opts = {}) {
   const {
     log = s => process.stdout.write(s + '\n'),
-    prompt = require('inquirer').prompt,
+    prompt = defaultPrompt,
     // Custom checkbox + loader: both repaint atomically (single stdout
     // write per frame) — inquirer/ora flicker badly on plain consoles.
     checkbox = checkboxPrompt,
@@ -159,13 +159,7 @@ async function runWizard(opts = {}) {
   const scan = spinnerFactory('Scanning...');
   scan.start();
   const tools = getToolsByCategories(categories);
-  const statuses = await collectStatuses(tools.map(tool => ({
-    id: tool.id,
-    name: tool.name,
-    category: tool.id,
-    method: tool.installMethod,
-    ...buildToolPlan(tool, env),
-  })), { execFunc, home });
+  const statuses = await collectStatuses(tools.map(tool => planEntry(tool, env)), { execFunc, home });
   await ensureVisible(scanStart, 500); // keep the loader + Scanning… visible
   scan.stop();
 
@@ -233,23 +227,27 @@ async function runWizard(opts = {}) {
   // macOS without brew: ONE Homebrew question BEFORE anything installs
   // (PRD #42 stories 8/17). After consent the system tools plan through
   // brew, with the Homebrew tool itself (catalog, universal) going first.
-  const byIdAll = new Map(loadCatalog().flatMap(c => c.tools.map(t => [t.id, { ...t, category: c.id }])));
+  const byIdAll = catalogIndex();
   const brewEntries = toInstall.filter(e => e.status === 'manual' && e.requiresManager === 'brew');
   const brewReplans = new Map();
   if (brewEntries.length > 0) {
     const names = brewEntries.map(e => e.name).join(', ');
-    const decision = await consent.resolve(names, 'brew',
-      `Homebrew is not installed — the picked system tools (${names}) need it. Install Homebrew first?`);
+    // Ctrl+C in ANY prompt = graceful exit 0 (untangle #54: the consent and
+    // git prompts used to escape as exit 2 while the checkbox/confirm paths
+    // cancelled cleanly — one contract now).
+    const decision = await guard(consent.resolve(names, 'brew',
+      `Homebrew is not installed — the picked system tools (${names}) need it. Install Homebrew first?`));
+    if (decision === null) return 0;
     if (decision.action === 'approved') {
       const brewEnv = { ...env, manager: 'brew' };
       const hbTool = byIdAll.get('homebrew');
       if (hbTool) {
-        runnable.push({ id: hbTool.id, name: hbTool.name, category: hbTool.category, method: hbTool.installMethod, force: false, ...buildToolPlan(hbTool, brewEnv) });
+        runnable.push(planEntry(hbTool, brewEnv, { force: false }));
       }
       for (const e of brewEntries) {
         const tool = byIdAll.get(e.id);
         if (tool) {
-          brewReplans.set(e.id, { id: e.id, name: e.name, category: e.category, method: tool.installMethod, force: e.force, ...buildToolPlan(tool, brewEnv) });
+          brewReplans.set(e.id, planEntry(tool, brewEnv, { force: e.force }));
         }
       }
     } else {
@@ -272,7 +270,8 @@ async function runWizard(opts = {}) {
     if (entry.status !== 'planned' || brewReplans.has(entry.id)) continue;
     const mgr = METHOD_MANAGERS[entry.method];
     if (!mgr || !availability || availability[mgr] !== false) continue;
-    const decision = await consent.resolve(entry.name, mgr);
+    const decision = await guard(consent.resolve(entry.name, mgr));
+    if (decision === null) return 0;
     if (decision.action === 'approved') {
       ecoConsented.add(mgr);
     } else {
@@ -292,7 +291,7 @@ async function runWizard(opts = {}) {
     if (!provider || (selectedIds || []).includes(provider.tool)) continue;
     const tool = byIdAll.get(provider.tool);
     if (tool) {
-      runnable.push({ id: tool.id, name: tool.name, category: tool.category, method: tool.installMethod, force: false, ...buildToolPlan(tool, env) });
+      runnable.push(planEntry(tool, env, { force: false }));
     }
   }
 
@@ -381,6 +380,7 @@ async function runWizard(opts = {}) {
         execFunc,
         home,
         rcFile: env.rcFile,
+        configDir,
         env: envOverride, // tests: keep the in-process PATH refresh off process.env
         onStart: ({ tool }) => {
           if (spinner) spinner.stop();
@@ -399,7 +399,6 @@ async function runWizard(opts = {}) {
           spinner = null;
           prevRows = 1; // status lines are short — always exactly one row
         },
-        onInstalled: entry => appendInstalled(entry, { configDir }),
       });
 
       workedLine = `Worked for ${fmtDuration(Date.now() - installStart)}`;
@@ -430,12 +429,12 @@ async function runWizard(opts = {}) {
     const reportText = renderResults(results, { summary: false });
 
     // persist FIRST so the report heading can carry the saved path
-    const header = [
-      `ADM install report — ${new Date().toISOString()}`,
+    const body = reportBody('install', [
       `ADM ${getVersion()} · ${env.os}${env.distro ? `/${env.distro}` : ''} · manager: ${env.manager} · shell: ${env.shell}`,
       workedLine,
-    ].filter(l => l !== null);
-    const body = [...header, '', reportText].join('\n') + '\n';
+      '',
+      reportText,
+    ].filter(l => l !== null));
     const saved = saveReport('install', body, { configDir });
     const savedNote = saved.file
       ? chalk.dim(` (saved: ${saved.file})`)
@@ -451,7 +450,10 @@ async function runWizard(opts = {}) {
   // Reviewing the list without installing anything must not nag about git;
   // a declined setup is remembered in config.json and never asked again.
   if (gitOffered) {
-    const gitResult = await runGitStep({ execFunc, prompt, log, configDir });
+    // Ctrl+C here cancels the whole session gracefully — the decline is NOT
+    // persisted (a cancel is not a "no").
+    const gitResult = await guard(runGitStep({ execFunc, prompt, log, configDir }));
+    if (gitResult === null) return 0;
     if (gitResult.status === 'skipped') log('OK — you can set it later in any terminal: git config --global user.name "You"');
   }
 

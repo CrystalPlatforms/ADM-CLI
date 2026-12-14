@@ -9,6 +9,19 @@ const RC_FILES = {
   fish: '.config/fish/config.fish',
 };
 
+// rc files ADM cleans/audits beyond the write map: login-shell variants an
+// older installer may have touched.
+const RC_FILES_EXTRA = ['.bash_profile', '.zprofile'];
+const ALL_RC_FILES = [...Object.values(RC_FILES), ...RC_FILES_EXTRA];
+
+// Windows: the PowerShell profiles the installer wires completion into.
+// scripts/install.ps1 writes the real $PROFILE — keep the two lists in step
+// (the ps1 side cannot import this module).
+const PS_PROFILE_FILES = [
+  ['Documents', 'PowerShell', 'Microsoft.PowerShell_profile.ps1'],
+  ['Documents', 'WindowsPowerShell', 'Microsoft.PowerShell_profile.ps1'],
+];
+
 function rcFileFor(shellName) {
   return RC_FILES[shellName] || null;
 }
@@ -108,4 +121,13 @@ function detectShell(opts = {}) {
   return 'unknown';
 }
 
-module.exports = { detectShell, rcFileFor, normalizeShellName, shellFromParentChain, RC_FILES };
+module.exports = {
+  detectShell,
+  rcFileFor,
+  normalizeShellName,
+  shellFromParentChain,
+  RC_FILES,
+  RC_FILES_EXTRA,
+  ALL_RC_FILES,
+  PS_PROFILE_FILES,
+};

@@ -11,25 +11,18 @@
 //   macOS:  brew
 //   Windows: winget → choco → scoop
 
-const { isManagerAvailable, binaryAvailable } = require('../pkg/managers');
+const {
+  isManagerAvailable,
+  binaryAvailable,
+  PLATFORM_MANAGER_ORDER,
+  ECOSYSTEM_BINS,
+} = require('../pkg/managers');
 
-const LINUX_ORDER = ['apt', 'dnf', 'pacman', 'zypper', 'apk'];
-const WIN_ORDER = ['winget', 'choco', 'scoop'];
-const DARWIN_ORDER = ['brew'];
-
-// Ecosystem managers probed in the SAME one-shot snapshot (the consent
-// engine, #44, consumes these — it never samples PATH itself). pip counts as
-// available when any of pip/pip3/python3 is on PATH (`python3 -m pip` is the
-// builders' fallback).
-const ECOSYSTEM_BINS = {
-  npm: ['npm'],
-  pip: ['pip', 'pip3', 'python3'],
-  cargo: ['cargo'],
-  go: ['go'],
-  gem: ['gem'],
-  composer: ['composer'],
-  dotnet: ['dotnet'],
-};
+// Probe orders and the ecosystem probe table live in THE manager model
+// (pkg/managers) — re-exported here under their historical names.
+const LINUX_ORDER = PLATFORM_MANAGER_ORDER.linux;
+const WIN_ORDER = PLATFORM_MANAGER_ORDER.win32;
+const DARWIN_ORDER = PLATFORM_MANAGER_ORDER.darwin;
 
 // Manager candidates for a platform, most native first. On Linux the distro
 // manager (mapped from os-release) leads when it is one of the known ones.

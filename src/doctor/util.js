@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { CURL_INSTALL, IRM_INSTALL } = require('../upgrade');
+const { CURL_INSTALL, IRM_INSTALL } = require('../identity');
 
 // Shared helpers for the doctor checks (plans/adm-doctor.md, v0.5.0).
 // Checks stay independent: each one builds its own findings from ctx.
@@ -79,24 +79,8 @@ function expectedRuntimeMajor(fsMod, admHome) {
   return 20;
 }
 
-// The PATH VALUE's grammar decides its separators (same contract as
-// inventory.findOnPath): a Windows-style value splits on ';' and joins
-// dir+file with '\', a POSIX value splits on ':' and joins with '/'. Tests
-// fake platform 'linux' on a Windows host — host path.join must not leak in.
-function pathGrammar(rawPath, platform) {
-  const windowsStyle = rawPath.includes(';') || /^[A-Za-z]:/.test(rawPath);
-  return {
-    entrySep: windowsStyle ? ';' : ':',
-    fileSep: windowsStyle ? '\\' : (platform === 'win32' ? path.sep : '/'),
-    windowsStyle,
-  };
-}
-
-// PATH split by the value's own grammar; empty segments dropped.
-function splitPathEntries(env, platform) {
-  const raw = String(env.PATH || env.Path || '');
-  return raw.split(pathGrammar(raw, platform).entrySep).map(s => s.trim()).filter(Boolean);
-}
+// PATH split/grammar helpers live in platform/path-lookup (the one walk of
+// the repo); checks import them from there directly.
 
 // Case + separator normalization for PATH/dir comparison (Windows is
 // case-insensitive and mixes separators).
@@ -112,10 +96,7 @@ module.exports = {
   reinstallCommand,
   runtimeNodePath,
   runtimeDirCandidates,
-  launcherCandidates,
   findLauncher,
   expectedRuntimeMajor,
-  splitPathEntries,
-  pathGrammar,
   normalizeDir,
 };

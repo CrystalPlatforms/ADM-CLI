@@ -4,8 +4,9 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { getVersion } = require('../commands/version');
 const { configDir: defaultConfigDir } = require('../config');
-const { detectChannel, admHomeDir } = require('../upgrade');
-const { CHECKS } = require('./registry');
+const { defaultBinDir } = require('../install/shell-paths');
+const { detectChannel, admHomeDir } = require('../config/layout');
+const { CHECKS, SCOPES } = require('./registry');
 const { runChecks } = require('./runner');
 const { buildReport, exitCodeFor, serializeJson, usageEnvelope, renderTerminal } = require('./report');
 const { writeDoctorLast } = require('./persist');
@@ -23,7 +24,8 @@ const { writeDoctorLast } = require('./persist');
 // Exit codes: 0 clean · 1 ⚠ found · 2 ✗ found (usage errors: exit 1 + flag
 // enumeration on stderr, plus a usage envelope on stdout when --json is set).
 
-const VALID_FLAGS = ['--install', '--env', '--json'];
+// Scope flags derive from the registry's partition; --json is the output flag.
+const VALID_FLAGS = [...SCOPES.map(s => `--${s.id}`), '--json'];
 
 async function runDoctor(argv = [], deps = {}) {
   const log = deps.log || (s => process.stdout.write(s + '\n'));
@@ -89,9 +91,9 @@ function buildContext(deps = {}) {
   const platform = deps.platform || process.platform;
   const fsMod = deps.fs || fs;
   const admHome = deps.admHome || admHomeDir({ env, home, platform });
-  // The config module contract: ADM_CONFIG_DIR wins, then the override env
-  // passed by the caller, then ~/.adm.
-  const configDir = deps.configDir || env.ADM_CONFIG_DIR || defaultConfigDir();
+  // The config module contract: explicit override, then ADM_CONFIG_DIR, then
+  // ~/.adm (configDir() applies the env rule).
+  const configDir = deps.configDir || defaultConfigDir();
   const binDir = deps.binDir || defaultBinDir(env, home, platform);
   return {
     fs: fsMod,
@@ -112,15 +114,6 @@ function buildContext(deps = {}) {
     channel: deps.channel || detectChannel({ env, home, platform, fs: fsMod, admHome }).channel,
     appVersion: deps.version || getVersion(),
   };
-}
-
-function defaultBinDir(env, home, platform) {
-  if (env.ADM_BIN_DIR) return env.ADM_BIN_DIR;
-  if (platform === 'win32') {
-    const localAppData = env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
-    return path.join(localAppData, 'Microsoft', 'WindowsApps');
-  }
-  return path.join(home, '.local', 'bin');
 }
 
 function defaultExec(file, args, opts) {

@@ -221,7 +221,9 @@ describe('capability flags matrix', () => {
 
   test('known manager → canUpdate + canRemove; unknown → both false', () => {
     expect(getToolInfo(entryWith({ manager: 'npm' }), opts({ env: stubPath('npm') })).flags.canUpdate).toBe(true);
-    expect(getToolInfo(entryWith({ manager: 'dpkg' }), opts({ env: stubPath('apt') })).flags.canRemove).toBe(true);
+    // dpkg is the scan key of apt — the ACTION binary is apt-get (one model,
+    // same answer the install probe gives)
+    expect(getToolInfo(entryWith({ manager: 'dpkg' }), opts({ env: stubPath('apt-get') })).flags.canRemove).toBe(true);
     expect(getToolInfo(entryWith({ manager: null }), opts()).flags.canUpdate).toBe(false);
     expect(getToolInfo(entryWith({ manager: null }), opts()).flags.canRemove).toBe(false);
   });

@@ -14,31 +14,18 @@
 //   adm/adm.cmd      (windows launcher body → installed to %LOCALAPPDATA%\adm)
 
 const { execFileSync } = require('child_process');
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { sha256File } = require('../src/utils/sha256');
+const { BUNDLE_TARGETS: TARGETS } = require('../src/upgrade/targets');
 
 const REPO = path.resolve(__dirname, '..');
 const NODE_VERSION_DEFAULT = '20.18.1';
-
-const TARGETS = ['linux-x64', 'linux-arm64', 'darwin-x64', 'darwin-arm64', 'win32-x64'];
 
 function nodeDist(target, version) {
   const [os, arch] = target.split('-');
   if (os === 'win32') return `node-v${version}-win-${arch}.zip`;
   return `node-v${version}-${os}-${arch}.tar.gz`;
-}
-
-// Streamed sha256 through Node crypto — no sha256sum CLI dependency
-// (Windows has none).
-function sha256File(file) {
-  return new Promise((resolve, reject) => {
-    const hash = crypto.createHash('sha256');
-    const stream = fs.createReadStream(file);
-    stream.on('error', reject);
-    stream.on('data', chunk => hash.update(chunk));
-    stream.on('end', () => resolve(hash.digest('hex')));
-  });
 }
 
 function download(url, dest, attempts = 3) {
@@ -149,28 +136,13 @@ REM ADM launcher — runs adm under the bundled private Node.
 function writeLaunchers(staging, target) {
   if (target === 'win32-x64') {
     fs.writeFileSync(path.join(staging, 'adm.cmd'), LAUNCHER_CMD.replace(/\n/g, '\r\n'), 'utf8');
-    // exe shim (winget portable + double-click): compiled from
+    // exe shim (double-click launcher; falls back to adm.cmd): compiled from
     // scripts/launcher/adm.cs, committed binary — see the .cs header.
     const exe = path.join(REPO, 'scripts', 'launcher', 'adm.exe');
     fs.copyFileSync(exe, path.join(staging, 'adm.exe'));
   } else {
     fs.writeFileSync(path.join(staging, 'launcher.sh'), LAUNCHER_SH, { encoding: 'utf8', mode: 0o755 });
   }
-}
-
-// win32 extra asset: a real .zip alongside the tar.gz — winget installs zip
-// installers only; the tar.gz stays the installer channel's source of truth.
-function packZip(staging, outDir, zipName) {
-  const parent = path.dirname(staging);
-  const dest = path.join(outDir, zipName);
-  if (process.platform === 'win32') {
-    // Compress-Archive keeps the dir itself as the root entry (adm/…).
-    execFileSync('powershell', ['-NoProfile', '-Command',
-      `Compress-Archive -Path '${staging}' -DestinationPath '${dest}' -Force`], { stdio: 'inherit' });
-  } else {
-    execFileSync('python3', ['-m', 'zipfile', '-c', dest, 'adm'], { cwd: parent, stdio: 'inherit' });
-  }
-  return dest;
 }
 
 function pack(staging, outDir, bundleName) {
@@ -216,13 +188,6 @@ async function buildTarget(target, { outDir, nodeVersion }) {
     const hash = await sha256File(bundlePath);
     fs.writeFileSync(`${bundlePath}.sha256`, `${hash}  ${bundleName}\n`, 'utf8');
     console.log(`built ${bundlePath}\n  sha256: ${hash}`);
-    if (os === 'win32') {
-      const zipName = `adm-v${version}-${target}.zip`;
-      const zipPath = packZip(staging, outDir, zipName);
-      const zipHash = await sha256File(zipPath);
-      fs.writeFileSync(`${zipPath}.sha256`, `${zipHash}  ${zipName}\n`, 'utf8');
-      console.log(`built ${zipPath}\n  sha256: ${zipHash}`);
-    }
     return { target, bundleName, hash };
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });

@@ -28,7 +28,8 @@
   },
   "scripts": {
     "start": "node ./bin/adm",
-    "test": "jest --config=jest.config.js"
+    "test": "jest --config=jest.config.js",
+    "prepublishOnly": "npm test"
   },
   "keywords": [
     "cli",
@@ -38,9 +39,7 @@
     "adm"
   ],
   "dependencies": {
-    "chalk": "^4.1.2",
-    "inquirer": "^8.2.6",
-    "ora": "^5.4.1"
+    "chalk": "^4.1.2"
   },
   "devDependencies": {
     "jest": "^30.5.2"

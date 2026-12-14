@@ -43,10 +43,20 @@ describe('release surface — bundle channels only (v0.4.1)', () => {
     expect(pkg.files).toContain('scripts/completion/');
   });
 
-  test('upgrades of old npm installs no longer suggest npm update', () => {
-    const upgrade = read('src', 'upgrade', 'index.js');
-    expect(upgrade).toContain('no longer distributed via npm');
-    expect(upgrade).toContain('installer.sh | sh');
-    expect(upgrade).not.toContain('npm update');
+  test('upgrades of old npm installs no longer suggest npm update', async () => {
+    // Behavior, not source bytes: run the npm-channel flow and read what the
+    // user is told (untangle #54 — the literals moved to src/identity).
+    const { runUpgrade } = require(path.join(ROOT, 'src', 'upgrade'));
+    const lines = [];
+    const code = await runUpgrade([], {
+      env: { ADM_CHANNEL: 'npm' },
+      log: s => lines.push(s),
+      err: () => {},
+    });
+    const out = lines.join('\n');
+    expect(code).toBe(0);
+    expect(out).toContain('no longer distributed via npm');
+    expect(out).toContain('installer.sh | sh');
+    expect(out).not.toMatch(/npm update/i);
   });
 });

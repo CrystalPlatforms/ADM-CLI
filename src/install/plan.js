@@ -1,9 +1,9 @@
-const { loadCatalog } = require('../setup/catalog');
+const { catalogIndex } = require('../setup/catalog');
 const { detectEnvironment, formatEnvironment, probeManagers } = require('../platform');
 const { buildToolPlan } = require('../pkg/builders');
 const { closestMatches } = require('../utils/closest-match');
 const { HOMEBREW_INSTALL } = require('./hints');
-const { decideManager, MANAGER_PROVIDERS, METHOD_MANAGERS, orderByDependencies } = require('./consent');
+const { resolveNonInteractiveConsent, orderByDependencies } = require('./consent');
 
 // Parses the ADM_TOOLS spec ("id,id id") into tool ids.
 function parseToolIds(spec) {
@@ -13,91 +13,99 @@ function parseToolIds(spec) {
     .filter(Boolean);
 }
 
-// Non-interactive install planning: ADM_TOOLS=<ids> adm
+// The usage-error text for unknown ids — one wording for every entry path.
+function unknownToolIdsMessage(unknown, allIds) {
+  const suggestions = [...new Set(unknown.flatMap(id => closestMatches(id, allIds)))].slice(0, 5);
+  const lines = [`Unknown tool id in ADM_TOOLS: ${unknown.join(', ')}`];
+  if (suggestions.length > 0) lines.push(`Did you mean: ${suggestions.join(', ')}?`);
+  lines.push('');
+  lines.push('Valid tool ids:');
+  lines.push(allIds.join(', '));
+  return lines.join('\n');
+}
+
+// THE install-plan entry for one catalog tool in one environment (untangle
+// #54: four hand-built projections, one of them carrying the tool id as the
+// category — a wrong-data copy). `method` rides along: the consent engine
+// keys ecosystem dependencies off the install method (npm/pip/cargo/…).
+function planEntry(tool, env, { force } = {}) {
+  return {
+    id: tool.id,
+    name: tool.name,
+    category: tool.category,
+    method: tool.installMethod,
+    ...(force !== undefined ? { force } : {}),
+    ...buildToolPlan(tool, env),
+  };
+}
+
+// The shared ADM_TOOLS pipeline (untangle #54: plan.js and run.js carried two
+// full hand-copies that had already drifted in wording and behavior). Both
+// entry paths — the dry-run plan and the real install — go through:
+//   ids → catalog index → unknown check → ONE availability probe (#43) →
+//   environment → plan entries → non-interactive consent pass (#44)
+// Returns:
+//   { usageError }   — unknown ids; message ready for stderr (exit 1)
+//   { catalogError } — catalog unreadable (exit 2)
+//   { requested, entries, environment, availability, consent }
+function buildInstallPlan(toolsSpec, { platform, env, probeManagers: probe } = {}) {
+  const requested = parseToolIds(toolsSpec);
+  let byId;
+  try {
+    byId = catalogIndex();
+  } catch (e) {
+    return { catalogError: e };
+  }
+  const unknown = requested.filter(id => !byId.has(id));
+  if (unknown.length > 0) {
+    return { usageError: unknownToolIdsMessage(unknown, [...byId.keys()]) };
+  }
+  const availability = (probe || probeManagers)({ platform, env });
+  const environment = detectEnvironment({ platform, env, managerAvailability: availability });
+  const entries = requested.map(id => planEntry(byId.get(id), environment));
+  const consent = resolveNonInteractiveConsent(entries, { requested, availability });
+  return { requested, entries, environment, availability, consent };
+}
+
+// Non-interactive install planning: ADM_TOOLS=<ids> adm with ADM_DRY_RUN=1.
 // Prints the plan for the current environment, changes nothing, exits 0.
 // Unknown ids → usage error (1) enumerating the valid ids with closest
-// matches. Execution errors → 2.
-// The manager availability probe runs ONCE here (never per tool, #43) and
-// feeds real manager detection; injectable for deterministic tests.
+// matches. Execution errors → 2. Injectable for deterministic tests.
 function runPlan(toolsSpec, { log, err, platform, env: envPath, probeManagers: probe } = {}) {
   log = log || (s => process.stdout.write(s + '\n'));
   err = err || (s => process.stderr.write(s + '\n'));
 
-  let catalog;
-  try {
-    catalog = loadCatalog();
-  } catch (e) {
-    err(`ADM failed: cannot load the tool catalog: ${e.message}`);
+  const plan = buildInstallPlan(toolsSpec, { platform, env: envPath, probeManagers: probe });
+  if (plan.catalogError) {
+    err(`ADM failed: cannot load the tool catalog: ${plan.catalogError.message}`);
     return 2;
   }
-  const byId = new Map(catalog.flatMap(c => c.tools.map(t => [t.id, { ...t, category: c.id }])));
-
-  const requested = parseToolIds(toolsSpec);
-  const unknown = requested.filter(id => !byId.has(id));
-  if (unknown.length > 0) {
-    const allIds = [...byId.keys()];
-    const suggestions = [...new Set(unknown.flatMap(id => closestMatches(id, allIds)))].slice(0, 5);
-    const lines = [
-      `Unknown tool id in ADM_TOOLS: ${unknown.join(', ')}`,
-    ];
-    if (suggestions.length > 0) lines.push(`Did you mean: ${suggestions.join(', ')}?`);
-    lines.push('');
-    lines.push('Valid tool ids:');
-    lines.push(allIds.join(', '));
-    err(lines.join('\n'));
+  if (plan.usageError) {
+    err(plan.usageError);
     return 1;
   }
-
-  const availability = (probe || probeManagers)({ platform, env: envPath });
-  const env = detectEnvironment({
-    platform,
-    env: envPath,
-    managerAvailability: availability,
-  });
-  const entries = requested.map(id => {
-    const tool = byId.get(id);
-    // `method` rides along: the consent engine keys ecosystem dependencies
-    // off the install method (npm/pip/cargo/…), and the order pass needs it.
-    return { id, name: tool.name, category: tool.category, method: tool.installMethod, ...buildToolPlan(tool, env) };
-  });
+  const { entries, environment: env, availability, consent } = plan;
 
   // Missing system manager → ONE clean block at the top (never a per-tool
   // error avalanche, PRD #42 story 9).
-  if (entries.some(e => e.requiresManager === 'brew')) {
+  if (consent.managerMissing.some(e => e.requiresManager === 'brew')) {
     log(`⚠ Homebrew is not installed — the system tools below require it.`);
     log(`  Install it with ADM (ADM_TOOLS=homebrew adm) or:`);
     log(`  ${HOMEBREW_INSTALL}`);
     log('');
-  } else if (entries.some(e => e.managerMissing)) {
+  } else if (consent.managerMissing.some(e => e.managerMissing)) {
     const where = env.distro ? `${env.os} (${env.distro})` : env.os;
     log(`⚠ No supported package manager was detected on ${where}.`);
     log(`  System tools need one of: apt, dnf, pacman, zypper, apk (Linux) · brew (macOS) · winget, choco, scoop (Windows).`);
     log('');
   }
 
-  // Missing ecosystem managers (#44): non-interactive → the dependent tool
-  // is skipped with a reason while everything else stays in the plan.
-  // A provider listed in ADM_TOOLS (e.g. node) is consent up-front.
-  const consented = new Set(Object.entries(MANAGER_PROVIDERS)
-    .filter(([, p]) => requested.includes(p.tool))
-    .map(([m]) => m));
-  const kept = [];
-  const blocked = [];
-  for (const e of entries) {
-    const mgr = METHOD_MANAGERS[e.method];
-    if (e.status === 'planned' && mgr && availability[mgr] === false) {
-      const decision = decideManager({
-        manager: mgr, toolName: e.name, consented: consented.has(mgr), asked: false, interactive: false,
-      });
-      if (decision.action === 'approved') {
-        kept.push(e);
-        continue;
-      }
-      blocked.push({ ...e, blockedReason: decision.reason, hint: decision.hint });
-      continue;
-    }
-    kept.push(e);
-  }
+  // The plan shows everything that is not consent-blocked — manual entries
+  // stay visible with their "why" (guidance, not failure), in pick order.
+  const blockedEntries = new Set(consent.blocked.filter(b => b.kind === 'consent').map(b => b.entry));
+  const kept = entries.filter(e => !blockedEntries.has(e));
+  const blocked = consent.blocked.filter(b => b.kind === 'consent')
+    .map(b => ({ ...b.entry, blockedReason: b.decision.reason, hint: b.decision.hint }));
   // Plan order (#44): a manager install precedes the tools that require it —
   // Node before yarn/typescript. Stable: pick order preserved within a depth.
   orderByDependencies(kept);
@@ -129,4 +137,4 @@ function runPlan(toolsSpec, { log, err, platform, env: envPath, probeManagers: p
   return 0;
 }
 
-module.exports = { runPlan, parseToolIds };
+module.exports = { runPlan, parseToolIds, planEntry, buildInstallPlan };

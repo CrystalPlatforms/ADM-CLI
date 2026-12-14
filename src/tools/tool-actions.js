@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { probeManager } = require('./inventory');
+const { MANAGERS, managerFor } = require('../pkg/managers');
 const { resolvePackageName } = require('../pkg/package-names');
 
 // tool-actions (plan plans/adm-tools-tui.md, Phase 4 #39 / Phase 5 #40) —
@@ -12,44 +13,20 @@ const { resolvePackageName } = require('../pkg/package-names');
 //   refreshEntryAfterUpdate(result, entryId, managerKey, opts)   → { refreshed }
 //   buildRevealCommand(platform, targetPath, { fs })             → command | null
 //
-// Commands are keyed by the inventory MANAGER_SOURCES keys (npm, brew, pip,
-// cargo, go, dpkg, rpm, pacman, zypper, apk, winget, choco, scoop — 13).
-// The command texts are the ones frozen in issue #39 (Phase 4 of the plan):
-// only apt carries the sudo prefix; the sudo BLOCKED path (message + copyable
-// command + retry) is the TUI's job, this module only reports sudoFailure.
-// go has no uninstall command — its remove step deletes the binary instead.
+// Action verbs come from THE manager model (pkg/managers) — keyed by the
+// inventory/registry method ids (npm, brew, pip, cargo, go, dpkg, rpm, …)
+// through its scanKey bridge. Only apt carries the sudo prefix; the sudo
+// BLOCKED path (message + copyable command + retry) is the TUI's job, this
+// module only reports sudoFailure. go has no uninstall verb — its remove
+// step deletes the binary instead.
 
-const UPDATE_COMMANDS = {
-  brew: id => `brew upgrade ${id}`,
-  npm: id => `npm update -g ${id}`,
-  pip: id => `pip3 install -U ${id}`,
-  cargo: id => `cargo install --force ${id}`,
-  go: id => `go install ${id}@latest`,
-  dpkg: id => `sudo apt install --only-upgrade ${id}`,
-  rpm: id => `dnf upgrade ${id}`,
-  pacman: id => `pacman -S ${id}`,
-  zypper: id => `zypper update ${id}`,
-  apk: id => `apk upgrade ${id}`,
-  winget: pkg => `winget upgrade --id ${pkg} --exact --accept-source-agreements --accept-package-agreements --disable-interactivity`,
-  choco: id => `choco upgrade ${id} --yes`,
-  scoop: id => `scoop update ${id}`,
-};
-
-const REMOVE_COMMANDS = {
-  brew: id => `brew uninstall ${id}`,
-  npm: id => `npm uninstall -g ${id}`,
-  pip: id => `pip3 uninstall -y ${id}`,
-  cargo: id => `cargo uninstall ${id}`,
-  go: null, // binary deletion — go has no uninstall command
-  dpkg: id => `sudo apt remove -y ${id}`,
-  rpm: id => `dnf remove -y ${id}`,
-  pacman: id => `pacman -R ${id}`,
-  zypper: id => `zypper remove -y ${id}`,
-  apk: id => `apk del ${id}`,
-  winget: pkg => `winget uninstall --id ${pkg} --exact --accept-source-agreements --disable-interactivity`,
-  choco: id => `choco uninstall -y ${id}`,
-  scoop: id => `scoop uninstall ${id}`,
-};
+// The action command for a method/manager id ('dpkg' and 'apt' both resolve),
+// or null when the model has no such verb.
+function actionCommand(action, managerKey, pkg) {
+  const id = managerFor(managerKey);
+  const verb = id && MANAGERS[id][action];
+  return verb ? verb(pkg) : null;
+}
 
 // Package-manager ids differ from tool ids — winget demands Publisher.Package
 // (`Git.Git`, not `git`), apt renames (go → golang-go). System-manager actions
@@ -88,27 +65,24 @@ function buildActionPlan(action, entry, info, { includeConfigCache = false } = {
   if (!id || !entry.manager) return null;
   const pkg = resolveActionPackage(entry.manager, id);
   if (action === 'update') {
-    const build = UPDATE_COMMANDS[entry.manager];
-    return build ? [{ type: 'command', command: build(pkg), label: `update ${id} (${entry.manager})` }] : null;
+    const command = actionCommand('update', entry.manager, pkg);
+    return command ? [{ type: 'command', command, label: `update ${id} (${entry.manager})` }] : null;
   }
   if (action !== 'remove') return null;
   const steps = [];
-  if (entry.manager === 'go') {
+  if (managerFor(entry.manager) === 'go') {
     if (!entry.binPath) return null;
     steps.push({ type: 'deletePath', path: entry.binPath, label: `delete ${entry.binPath}` });
   } else {
-    const build = REMOVE_COMMANDS[entry.manager];
-    if (!build) return null;
+    const command = actionCommand('remove', entry.manager, pkg);
+    if (!command) return null;
     steps.push({
-      type: 'command', command: build(pkg), label: `remove ${id} (${entry.manager})`,
-      // cargo --path installs leave corrupt metadata behind — the binary
-      // deletion fallback removes what the uninstall refuses to touch
-      ...(entry.manager === 'cargo' && entry.binPath ? {
-        fallbackSteps: [{ type: 'deletePath', path: entry.binPath, label: `delete ${entry.binPath}` }],
-      } : {}),
+      type: 'command', command, label: `remove ${id} (${entry.manager})`,
+      // ONE binary-deletion fallback serves both failure shapes (untangle
+      // #54 — there used to be two parallel fields with identical content):
       // a manager that does not OWN the package (Git LFS bundled with Git
-      // never registers in winget) still ADM owns it — fall back to deleting
-      // the binary the scan found
+      // never registers in winget), and cargo --path installs whose corrupt
+      // metadata makes the uninstall refuse — the scan-found binary deletes.
       ...(entry.binPath ? {
         binPathFallback: [{ type: 'deletePath', path: entry.binPath, label: `delete ${entry.binPath}` }],
       } : {}),
@@ -198,12 +172,12 @@ async function runActionPlan(steps, { execFunc, fs: fsMod = fs, onStep } = {}) {
       // corrupt-metadata remove (cargo): splice a binary-deletion fallback in
       // place of the failed uninstall — the path comes from the error text
       // itself (cargo names the missing binary in backticks) or from the
-      // step's explicit fallbackSteps
+      // step's explicit binPathFallback
       if (CORRUPT_METADATA_PATTERN.test(errText)) {
         const fromError = errText.match(/`([^`]+)` does not exist/i);
         const cleanup = fromError
           ? [{ type: 'deletePath', path: fromError[1], label: `delete ${fromError[1]}` }]
-          : step.fallbackSteps;
+          : step.binPathFallback;
         if (cleanup && cleanup.length > 0) {
           steps.splice(i, 1, ...cleanup);
           i -= 1; // the loop's i += 1 lands on the first fallback step
@@ -246,7 +220,7 @@ async function refreshEntryAfterUpdate(result, entryId, managerKey, opts = {}) {
   if (!entry) return { refreshed: false };
   let probed = null;
   try {
-    probed = await probe(managerKey, opts.probeOpts || {});
+    probed = await probe(managerKey, {});
   } catch {
     probed = null;
   }
@@ -325,6 +299,4 @@ module.exports = {
   refreshEntryAfterUpdate,
   buildRevealCommand,
   isSudoFailure,
-  UPDATE_COMMANDS,
-  REMOVE_COMMANDS,
 };

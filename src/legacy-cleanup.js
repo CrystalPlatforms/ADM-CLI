@@ -48,12 +48,11 @@ function deleteKeychainAccount(account) {
   }
 }
 
-async function legacyCleanup({ log, platform, env } = {}) {
+async function legacyCleanup({ log, platform } = {}) {
   log = log || (s => process.stdout.write(s + '\n'));
   platform = platform || process.platform;
-  env = env || process.env;
 
-  const dir = process.env.ADM_CONFIG_DIR || configDir();
+  const dir = configDir();
   const config = await readConfig();
   if (config.cleanedAt) return { skipped: true, removed: [] };
 
@@ -93,4 +92,4 @@ async function legacyCleanup({ log, platform, env } = {}) {
   return { skipped: false, removed };
 }
 
-module.exports = { legacyCleanup, LEGACY_FILES, KEYCHAIN_SERVICE };
+module.exports = { legacyCleanup, LEGACY_FILES };

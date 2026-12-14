@@ -1,5 +1,5 @@
 const { runInstall } = require('../../../src/install/run');
-const { readRegistry } = require('../../../src/setup/registry');
+const { readRegistry } = require('../../../src/config/registry');
 
 // Real install through the ADM_TOOLS surface (router: no ADM_DRY_RUN).
 describe('runInstall', () => {

@@ -1,6 +1,7 @@
 const path = require('path');
 const { finding, editCommand } = require('../util');
-const { findOnPath } = require('../../tools/inventory');
+const { findExecutable } = require('../../platform/path-lookup');
+const { readRegistryFile } = require('../../config/registry');
 
 // Check 3 (faza 2, #50 — scalony w fazie 4, #52): config + registry data
 // integrity. PRD test #3 (US7) as ONE registry entry:
@@ -62,23 +63,23 @@ async function validateConfig(ctx) {
 
 async function validateInstalled(ctx) {
   const file = path.join(ctx.configDir, 'installed.json');
-  let entries;
-  try {
-    const data = JSON.parse(ctx.fs.readFileSync(file, 'utf8'));
-    if (!Array.isArray(data)) {
-      return [finding(ID, 'install', 'error',
-        `installed.json has an unexpected shape (expected an array of entries): ${file}`,
-        editCommand(ctx.platform, file))];
-    }
-    entries = data.filter(e => e && e.id);
-  } catch (e) {
-    if (e && e.code === 'ENOENT') {
+  const res = readRegistryFile({ fs: ctx.fs, configDir: ctx.configDir });
+  if (!res.ok) {
+    if (res.reason === 'missing') {
       return [finding(ID, 'install', 'ok', 'No ADM-managed tools registered (installed.json absent)')];
     }
+    if (res.reason === 'invalid-json') {
+      const e = res.error;
+      return [finding(ID, 'install', 'error',
+        `installed.json is not valid JSON (${file}): ${e && e.message ? e.message : e}`,
+        editCommand(ctx.platform, file))];
+    }
     return [finding(ID, 'install', 'error',
-      `installed.json is not valid JSON (${file}): ${e && e.message ? e.message : e}`,
+      `installed.json has an unexpected shape (expected an array of entries): ${file}`,
       editCommand(ctx.platform, file))];
   }
+
+  const entries = res.entries.filter(e => e && e.id);
 
   if (entries.length === 0) {
     return [finding(ID, 'install', 'ok', 'No ADM-managed tools registered (installed.json is empty)')];
@@ -87,11 +88,12 @@ async function validateInstalled(ctx) {
   const findings = [];
   const missing = [];
   for (const entry of entries) {
-    const binPath = findOnPath(entry.id, {
+    const binPath = findExecutable(entry.id, {
       env: ctx.env,
       platform: ctx.platform,
       statSync: ctx.statSync,
       accessSync: ctx.accessSync,
+      readdirSync: ctx.readdirSync,
     });
     if (!binPath) missing.push(entry.id);
   }

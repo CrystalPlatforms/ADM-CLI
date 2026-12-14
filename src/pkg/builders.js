@@ -1,6 +1,6 @@
 const { resolvePackageName } = require('./package-names');
 const { resolveScript } = require('./script-urls');
-const { installCommand } = require('./managers');
+const { installCommand, SYSTEM_MANAGERS } = require('./managers');
 
 // ── ecosystem package-name overrides ──────────────────────────
 // Only where the install identifier differs from the catalog tool id.
@@ -29,7 +29,12 @@ const GO_PACKAGES = {
 };
 
 const CARGO_PACKAGES = { delta: 'git-delta' };
-const GEM_PACKAGES = { 'factory-bot': 'factory_bot' };
+const GEM_PACKAGES = {
+  'factory-bot': 'factory_bot',
+  // dry-rb is a family of gems, not a single installable gem — same
+  // { manual } shape resolvePackageName uses.
+  'dry-rb': { manual: 'dry-rb is a family of gems (dry-validation, dry-rails…) — install the gem you need: https://dry-rb.org' },
+};
 const COMPOSER_PACKAGES = {
   'php-cs-fixer': 'friendsofphp/php-cs-fixer',
   phpunit: 'phpunit/phpunit',
@@ -67,15 +72,13 @@ const CARGO_BINS = { delta: 'delta', 'fd-find': 'fd', ripgrep: 'rg', 'du-dust': 
 
 const NVM_INSTALL = 'curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | sh';
 
-// Pick the python installer command:
-//   pip available → pip / pip3 available → pip3 / otherwise → python3 -m pip
-// On Windows the fallback MUST be `python -m pip`: python3.exe is commonly a
-// Microsoft Store alias stub that silently opens the Store (installs hang).
-function pipCommand(pkgName, availability = {}, os) {
-  if (availability.pip) return `pip install --upgrade ${pkgName}`;
-  if (availability.pip3) return `pip3 install --upgrade ${pkgName}`;
-  const python = os === 'win32' ? 'python -m pip install --upgrade' : 'python3 -m pip install --upgrade';
-  return `${python} ${pkgName}`;
+// The pip route: `python -m pip` — the ONE form that works wherever python
+// exists (pip/pip3 availability is a runtime fact consent already gates; on
+// Windows it MUST be `python -m pip`: python3.exe is commonly a Microsoft
+// Store alias stub that silently opens the Store and installs hang).
+function pipCommand(pkgName, os) {
+  const python = os === 'win32' ? 'python' : 'python3';
+  return `${python} -m pip install --upgrade ${pkgName}`;
 }
 
 // Builds the install plan entry for one tool in one environment.
@@ -83,7 +86,7 @@ function pipCommand(pkgName, availability = {}, os) {
 //   { status: 'planned', command, manager?, package?, statusSource }
 //   { status: 'manual', reason }
 //   { status: 'link', url }
-function buildToolPlan(tool, env, opts = {}) {
+function buildToolPlan(tool, env) {
   const method = tool.installMethod;
   const id = tool.id;
 
@@ -97,14 +100,14 @@ function buildToolPlan(tool, env, opts = {}) {
     case 'nvm':
       // POSIX nvm installs via the official script. Windows has no `sh` (and
       // nvm-windows is a different tool entirely) — install Node.js LTS
-      // through the detected manager instead (HITL finding, 0.3.0).
+      // through the detected manager instead (HITL finding, 0.3.0). The
+      // per-manager ids live in PACKAGE_NAMES like every other tool's.
       if (env.os === 'win32') {
-        const NODE_WIN = { winget: 'OpenJS.NodeJS.LTS', choco: 'nodejs-lts', scoop: 'nodejs-lts' };
-        const nodePkg = NODE_WIN[env.manager];
-        if (!nodePkg) {
+        const resolved = resolvePackageName('node', env.manager);
+        if (!resolved || resolved.manual || resolved.name === 'node') {
           return { status: 'manual', reason: 'no supported package manager for Node.js — install the LTS from https://nodejs.org' };
         }
-        return planned({ command: installCommand(env.manager, nodePkg), manager: env.manager, package: nodePkg, statusSource: 'command -v node' });
+        return planned({ command: installCommand(env.manager, resolved.name), manager: env.manager, package: resolved.name, statusSource: 'command -v node' });
       }
       return planned({ command: NVM_INSTALL, statusSource: 'command -v node' });
 
@@ -116,8 +119,7 @@ function buildToolPlan(tool, env, opts = {}) {
 
     case 'pip':
     case 'python': {
-      const pkgName = id;
-      return planned({ command: pipCommand(pkgName, opts.pipAvailability, env.os) });
+      return planned({ command: pipCommand(id, env.os) });
     }
 
     case 'cargo': {
@@ -132,10 +134,7 @@ function buildToolPlan(tool, env, opts = {}) {
 
     case 'gem': {
       const gem = GEM_PACKAGES[id];
-      if (!gem) {
-        // dry-rb is a family of gems, not a single installable gem
-        if (id === 'dry-rb') return { status: 'manual', reason: 'dry-rb is a family of gems (dry-validation, dry-rails…) — install the gem you need: https://dry-rb.org' };
-      }
+      if (gem && gem.manual) return { status: 'manual', reason: gem.manual };
       return planned({ command: `gem install ${gem || id}`, package: gem || id });
     }
 
@@ -209,22 +208,25 @@ function withFallbackRoute(entry, env) {
     shell: resolved.shell,
     method: 'script',
     retryFallback: true,
-    statusSource: entry.statusSource || `command -v ${statusBin(entry.id, 'script')}`,
+    statusSource: entry.statusSource || `command -v ${statusBin(entry.id)}`,
   };
 }
 
-function statusBin(id, method) {
+// Binary produced after install, for the `command -v <bin>` status probe —
+// differs from the catalog id only where a package name is not a binary.
+function statusBin(id) {
   if (NPM_BINS[id]) return NPM_BINS[id];
   if (GO_BINS[id]) return GO_BINS[id];
   if (CARGO_BINS[id]) return CARGO_BINS[id];
   return id;
 }
 
-// Every install method the builders handle (builder matrix reference).
-const ALL_METHODS = [
+// Every install method the builders handle + the manager ids — derived from
+// the model, so a new manager lands here automatically.
+const BUILDER_METHODS = [
   'nvm', 'npm', 'node', 'pip', 'python', 'cargo', 'go', 'gem', 'composer',
   'dotnet', 'rustup', 'script', 'link',
-  'brew', 'apt', 'dnf', 'pacman', 'zypper', 'apk', 'winget', 'choco', 'scoop',
 ];
+const ALL_METHODS = [...BUILDER_METHODS, ...SYSTEM_MANAGERS];
 
-module.exports = { buildToolPlan, withFallbackRoute, pipCommand, statusBin, ALL_METHODS, NVM_INSTALL };
+module.exports = { buildToolPlan, withFallbackRoute, pipCommand, ALL_METHODS };

@@ -1,7 +1,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { registryFile } = require('../setup/registry');
+const { readRegistryFile } = require('../config/registry');
+const { findExecutable } = require('../platform/path-lookup');
+const { PLATFORM_MANAGER_ORDER, isManagerAvailable, managerFor } = require('../pkg/managers');
 const { loadCatalog } = require('../setup/catalog');
 const { resolvePackageName } = require('../pkg/package-names');
 const {
@@ -132,79 +134,31 @@ const MANAGER_SOURCES = [
   },
 ];
 
-// Pure PATH walk (same contract as pkg/managers.isManagerAvailable):
-// returns the first existing executable candidate or null.
-function findOnPath(binName, { env, platform, statSync, accessSync }) {
-  // The PATH VALUE decides its own grammar — not the (possibly injected)
-  // platform: tests may fake platform 'linux' on a Windows host while the
-  // env keeps a Windows PATH ('C:\…;D:\…'). Splitting that on ':' would cut
-  // drive letters off and every lookup would miss (windows-latest CI).
-  const rawPath = String(env.PATH || env.Path || '');
-  const windowsStyle = rawPath.includes(';') || /^[A-Za-z]:/.test(rawPath);
-  const sep = windowsStyle ? ';' : ':';
-  const psep = windowsStyle ? '\\' : (platform === 'win32' ? path.sep : '/');
-  const dirs = rawPath.split(sep).filter(Boolean);
-  const exts = platform === 'win32' ? ['', '.exe', '.cmd', '.bat', '.ps1'] : [''];
-  for (const dir of dirs) {
-    for (const ext of exts) {
-      const candidate = `${dir}${psep}${binName}${ext}`;
-      try {
-        accessSync(candidate);
-      } catch {
-        continue; // not reachable → next candidate
-      }
-      // ACCESS is the authority: statSync can throw EACCES on Windows
-      // app-execution aliases (winget.exe is a reparse point in
-      // WindowsApps) even though the executable works. statSync still
-      // filters directories that merely share the tool's name.
-      let ok = true;
-      try {
-        ok = statSync(candidate).isFile();
-      } catch {
-        // stat unavailable (alias) — the reachable candidate wins
-      }
-      if (ok) return candidate;
-    }
-  }
-  return null;
-}
+// PATH lookups go through the one walk (platform/path-lookup) — access
+// authority, Windows app-execution alias fallback, .ps1 included.
 
-// Manager-binary map (owner fix): the registry records a method family, but
-// the COMMANDS run a specific binary — dpkg-query READS, apt REMOVES; the
-// read probe may differ from the action binary, hence dpkg→apt / rpm→dnf.
-// Shared by the scan (registry healing) and tool-info (capability flags).
-const MANAGER_BIN = {
-  npm: 'npm', brew: 'brew', pip: 'pip3', cargo: 'cargo', go: 'go',
-  dpkg: 'apt', rpm: 'dnf', pacman: 'pacman', zypper: 'zypper', apk: 'apk',
-  winget: 'winget', choco: 'choco', scoop: 'scoop',
-};
-
-// Is the manager binary actually reachable? Registry entries can carry a
-// method whose manager does not exist on THIS machine (git recorded 'brew'
-// on Windows) — such a method must not claim attribution nor enable actions.
-function managerAvailable(managerKey, { env, platform, statSync, accessSync }) {
-  const bin = MANAGER_BIN[managerKey];
-  if (!bin) return false;
+// Is the manager actually reachable? Registry entries can carry a method
+// whose manager does not exist on THIS machine (git recorded 'brew' on
+// Windows) — such a method must not claim attribution nor enable actions.
+// Accepts manager ids (apt) and scan keys (dpkg) — one vocabulary via the
+// model's scanKey bridge; the action-vs-read binary split lives there.
+function managerAvailable(managerKey, { env, platform, statSync, accessSync, readdirSync }) {
+  if (!managerFor(managerKey)) return false;
   try {
-    return Boolean(findOnPath(bin, { env, platform, statSync, accessSync }));
+    return Boolean(isManagerAvailable(managerKey, { env, platform, statSync, accessSync, readdirSync }));
   } catch {
     return false;
   }
 }
 
 // Healed registry entries fall back to the DETECTED system manager of this
-// machine (same first-available order the adm wizard uses for installs) —
-// a manager-backed registry method that is absent almost certainly belongs
-// to this manager instead. Null when no system manager exists at all.
-const SYSTEM_MANAGERS_BY_PLATFORM = {
-  win32: ['winget', 'choco', 'scoop'],
-  linux: ['apt', 'dnf', 'pacman', 'zypper', 'apk'],
-  darwin: ['brew'],
-};
-
-function detectSystemManager({ env, platform, statSync, accessSync }) {
-  for (const m of SYSTEM_MANAGERS_BY_PLATFORM[platform] || []) {
-    if (managerAvailable(m, { env, platform, statSync, accessSync })) return m;
+// machine (same first-available order the adm wizard uses for installs —
+// the model's probe priority) — a manager-backed registry method that is
+// absent almost certainly belongs to this manager instead. Null when no
+// system manager exists at all.
+function detectSystemManager({ env, platform, statSync, accessSync, readdirSync }) {
+  for (const m of PLATFORM_MANAGER_ORDER[platform] || []) {
+    if (managerAvailable(m, { env, platform, statSync, accessSync, readdirSync })) return m;
   }
   return null;
 }
@@ -234,8 +188,8 @@ function parseSourceRaw(src, raw) {
 
 // Evaluates ONE manager source to { ok, missing?, entries } (never throws).
 async function evaluateSource(src, opts, platform) {
-  // go: a directory scan of ~/go/bin (or injected goBinDir), not a command
-  if (src.key === 'go') {
+  // A row with NO command is a directory scan (go: ~/go/bin or injected)
+  if (!src.command) {
     const dir = opts.goBinDir !== undefined
       ? opts.goBinDir
       : path.join(opts.home || os.homedir(), 'go', 'bin');
@@ -275,18 +229,8 @@ function findPackageMatch(stored, packageId, managerKey) {
   return null;
 }
 
-// Registry read that reports STATUS (unlike setup/registry.readRegistry,
-// which silently returns []): a missing or corrupt file becomes a warning
-// row in the ADM group, not silence.
-function readRegistrySource(opts = {}) {
-  const fsMod = opts.fs || fs;
-  try {
-    const data = JSON.parse(fsMod.readFileSync(registryFile(opts), 'utf8'));
-    return { ok: true, entries: Array.isArray(data) ? data : [] };
-  } catch {
-    return { ok: false, entries: [] };
-  }
-}
+// Registry reads report STATUS via config/registry.readRegistryFile: a
+// missing or corrupt file becomes a warning row in the ADM group, not silence.
 
 // Single-manager probe (Phase 4 auto-refresh after `u`): re-evaluates ONE
 // source — injections honored, real probes exec — and returns its entries.
@@ -302,6 +246,7 @@ async function scanInventory(opts = {}) {
   const platform = opts.platform || process.platform;
   const statSync = opts.statSync || fs.statSync;
   const accessSync = opts.accessSync || fs.accessSync;
+  const readdirSync = opts.readdirSync;
   const onProgress = opts.onProgress || (() => {});
   const srcByKey = new Map(MANAGER_SOURCES.map(s => [s.key, s]));
 
@@ -334,7 +279,7 @@ async function scanInventory(opts = {}) {
   let registryWarning = null;
   const registrySource = opts.registry !== undefined
     ? { ok: true, entries: opts.registry }
-    : readRegistrySource(opts);
+    : readRegistryFile(opts);
   if (!registrySource.ok) registryWarning = 'ADM registry not found — ADM-installed tools not listed';
   tick(); // step 1: registry
   for (const r of registrySource.entries) {
@@ -345,8 +290,8 @@ async function scanInventory(opts = {}) {
     // the DETECTED system manager (u/r stay ACTIVE, running the manager that
     // really owns the tool); null only when no system manager exists.
     let manager = r.method || null;
-    if (manager && !managerAvailable(manager, { env, platform, statSync, accessSync })) {
-      manager = detectSystemManager({ env, platform, statSync, accessSync });
+    if (manager && !managerAvailable(manager, { env, platform, statSync, accessSync, readdirSync })) {
+      manager = detectSystemManager({ env, platform, statSync, accessSync, readdirSync });
     }
     byId.set(r.id, {
       id: r.id,
@@ -405,7 +350,7 @@ async function scanInventory(opts = {}) {
   for (const tool of catalogList) {
     tick(); // one per catalog tool (even malformed entries)
     if (!tool || !tool.id) continue;
-    const binPath = findOnPath(tool.id, { env, platform, statSync, accessSync });
+    const binPath = findExecutable(tool.id, { env, platform, statSync, accessSync, readdirSync });
     if (!binPath) continue;
     const existing = byId.get(tool.id);
     if (existing) {
@@ -446,4 +391,4 @@ async function scanInventory(opts = {}) {
   return { entries: groups.flatMap(g => g.entries), groups };
 }
 
-module.exports = { scanInventory, findOnPath, probeManager, managerAvailable, detectSystemManager, MANAGER_BIN };
+module.exports = { scanInventory, probeManager, managerAvailable };

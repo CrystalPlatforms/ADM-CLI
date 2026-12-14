@@ -54,13 +54,14 @@ function usageEnvelope(message, validFlags) {
   return JSON.stringify({ error: 'usage', message, validFlags });
 }
 
-// Terminal report: sections per scope, glyphs ✓/⚠/✗/– (characters, not
-// colors), a copyable fix command under every problem, summary with counters
-// and the scan time.
+// Terminal report: sections per scope (the registry's partition — untangle
+// #54), glyphs ✓/⚠/✗/– (characters, not colors), a copyable fix command
+// under every problem, summary with counters and the scan time.
 function renderTerminal(report) {
+  const { SCOPES } = require('./registry');
   const lines = [`adm doctor — scope: ${report.meta.scope}`, ''];
 
-  for (const [scope, label] of [['install', 'Install'], ['env', 'Env']]) {
+  for (const { id: scope, label } of SCOPES) {
     const section = report.findings.filter(f => f.scope === scope);
     if (section.length === 0) continue;
     lines.push(label);
@@ -77,7 +78,6 @@ function renderTerminal(report) {
 }
 
 module.exports = {
-  SCHEMA,
   buildReport,
   exitCodeFor,
   serializeJson,

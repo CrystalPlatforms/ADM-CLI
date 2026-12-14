@@ -123,7 +123,6 @@ function makeDeps({ admHome, home, downloadBase = '/download', api = '/api/repos
     version: '0.2.3',
     apiBase: `${baseUrl}${api}`,
     downloadBase: `${baseUrl}${downloadBase}`,
-    configDir: path.join(root, 'cfg'), // upgrade reports persist here
     spinnerFactory: () => stubSpinner(out),
     log: s => out.push(s),
     err: err || (() => {}),
@@ -281,12 +280,9 @@ describe('runUpgrade — bundle channel', () => {
     expect(pkg.version).toBe('9.9.9');
     expect(fs.readFileSync(path.join(admHome, 'runtime', 'node.txt'), 'utf8')).toBe('fake runtime');
     expect(deps.out.join('\n')).toContain('9.9.9');
-    // the upgrade report was persisted to the global cache (owner decision)
-    const reports = path.join(root, 'cfg', 'reports');
-    const files = fs.readdirSync(reports).filter(f => f.startsWith('report-'));
-    expect(files.length).toBeGreaterThanOrEqual(1);
-    expect(fs.readFileSync(path.join(reports, files[files.length - 1]), 'utf8'))
-      .toContain('0.2.3 → v9.9.9 · success');
+    // NOTE: upgrade runs do not persist reports (the persist path was
+    // production-dead — the router never supplied configDir — and was removed
+    // in untangle #54; re-adding report persistence is a product decision).
   });
 
   test('asset with a bad sha256 → abort, old version intact, exit 2', async () => {

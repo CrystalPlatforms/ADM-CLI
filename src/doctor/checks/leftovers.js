@@ -1,18 +1,17 @@
 const path = require('path');
 const { finding, rmCommand } = require('../util');
+const { LEGACY_FILES } = require('../../legacy-cleanup');
+const { BACKUP_PATTERN, TMP_PATTERN } = require('../../upgrade');
 
 // Check 2 (faza 2, #50): leftovers from older ADM versions —
 //   1. tokens.enc (v0.1/v0.2 AI-era file)         → ⚠ + delete command
 //   2. ai-knowledge.json (same era)               → ⚠ + delete command
 //   3. upgrade backup/temp dirs (app.bak-*, runtime.bak-*, adm-upgrade-*)
 //      → ⚠ (one finding listing all) + recursive delete command
-// A clean fixture gets a single ✓.
+// A clean fixture gets a single ✓. The file/dir names import from their
+// PRODUCERS (untangle #54) — renaming an artifact keeps the check honest.
 
 const ID = 'leftovers';
-
-const LEGACY_FILES = ['tokens.enc', 'ai-knowledge.json'];
-const BACKUP_DIR = /^(app|runtime)\.bak-\d+$/;
-const TMP_DIR = /^adm-upgrade-/;
 
 async function run(ctx) {
   const findings = [];
@@ -33,8 +32,8 @@ async function run(ctx) {
 
   // ── upgrade backups (admHome) + temp dirs (tmp) ────────────────────
   const upgradeDirs = [
-    ...listMatching(ctx.fs, ctx.admHome, BACKUP_DIR),
-    ...listMatching(ctx.fs, ctx.tmpDir, TMP_DIR),
+    ...listMatching(ctx.fs, ctx.admHome, BACKUP_PATTERN),
+    ...listMatching(ctx.fs, ctx.tmpDir, TMP_PATTERN),
   ];
   if (upgradeDirs.length > 0) {
     found = true;
@@ -69,4 +68,4 @@ function listMatching(fsMod, dir, re) {
   return names.filter(n => re.test(n)).map(n => path.join(dir, n));
 }
 
-module.exports = { ID, run, LEGACY_FILES, BACKUP_DIR, TMP_DIR };
+module.exports = { ID, run };

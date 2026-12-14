@@ -1,5 +1,5 @@
 const { finding } = require('../util');
-const { API_BASE } = require('../../upgrade');
+const { API_BASE, USER_AGENT } = require('../../identity');
 
 // Check 9 (faza 4, #52): GitHub Releases reachability — the same release-API
 // baseline the upgrade module uses, pinged through the INJECTED ctx.fetch
@@ -8,6 +8,10 @@ const { API_BASE } = require('../../upgrade');
 //   HTTP 200        → ✓ reachable
 //   timeout ≤ 3 s   → ⚠ (never ✗ — offline is a warning, doctor stays useful)
 //   offline / non-200 → ⚠
+//
+// The User-Agent + Accept headers are MANDATORY on the GitHub API (untangle
+// #54 bug fix: without them GitHub answers 403 and the check warned on
+// perfectly healthy machines where `adm upgrade` works fine).
 //
 // No fixCommand: there is no pasteable repair for an unreachable host.
 
@@ -18,7 +22,10 @@ const TIMEOUT_MS = 3 * 1000;
 async function run(ctx) {
   const url = `${API_BASE}/releases/latest`;
   try {
-    const res = await ctx.fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await ctx.fetch(url, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { 'User-Agent': USER_AGENT, Accept: 'application/vnd.github+json' },
+    });
     if (res.ok) {
       return [finding(ID, 'env', 'ok', `GitHub Releases reachable (${url})`)];
     }

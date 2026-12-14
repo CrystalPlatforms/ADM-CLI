@@ -7,13 +7,10 @@ const { finding } = require('./util');
 //   scope 'install' | 'env' → only the checks of that scope
 //
 // A check that throws becomes an ✗ finding of its own id — one broken check
-// never takes the whole scan down. Findings whose severity is unexpected are
-// counted as errors by buildReport? No — the schema is frozen; a misbehaving
-// check gets wrapped by the try/catch below, so only well-formed severities
-// (ok | info | warn | error) ever reach the report.
+// never takes the whole scan down (a doctor bug is thereby VISIBLE in the
+// report instead of silently skipped).
 async function runChecks(checks, scope, ctx, { now = Date.now } = {}) {
-  const startedAt = now();
-  const t0 = now();
+  const t0 = now(); // ONE read of the instant (startedAt and duration share it)
   const findings = [];
 
   for (const check of checks) {
@@ -29,7 +26,7 @@ async function runChecks(checks, scope, ctx, { now = Date.now } = {}) {
 
   return {
     findings,
-    scanStartedAt: new Date(startedAt).toISOString(),
+    scanStartedAt: new Date(t0).toISOString(),
     durationMs: Math.max(0, now() - t0),
   };
 }

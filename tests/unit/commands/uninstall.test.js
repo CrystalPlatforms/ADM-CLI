@@ -91,14 +91,21 @@ describe('runUninstall — idempotency contract', () => {
 
   test('win32: PowerShell profiles wired by install.ps1 are cleaned with the marker', async () => {
     const f = makeHomeFixture();
-    const profile = path.join(f.home, 'Documents', 'WindowsPowerShell', 'Microsoft.PowerShellProfile.ps1');
+    // The REAL profile names install.ps1 writes ($PROFILE): current pwsh is
+    // Microsoft.PowerShell_profile.ps1 (underscore) — the pre-untangle code
+    // cleaned a name nothing ever wrote.
+    const profile = path.join(f.home, 'Documents', 'WindowsPowerShell', 'Microsoft.PowerShell_profile.ps1');
+    const profile7 = path.join(f.home, 'Documents', 'PowerShell', 'Microsoft.PowerShell_profile.ps1');
     fs.mkdirSync(path.dirname(profile), { recursive: true });
-    fs.writeFileSync(profile, [
+    fs.mkdirSync(path.dirname(profile7), { recursive: true });
+    const markerBody = [
       'Set-Alias ll Get-ChildItem',
       '',
       '# adm-cli completion',
       '. "C:\\Users\\x\\AppData\\Local\\adm\\app\\scripts\\completion\\adm.ps1"',
-    ].join('\n'));
+    ].join('\n');
+    fs.writeFileSync(profile, markerBody);
+    fs.writeFileSync(profile7, markerBody);
 
     const code = await runUninstall({
       configDir: path.join(f.home, '.adm'), home: f.home,
@@ -107,11 +114,14 @@ describe('runUninstall — idempotency contract', () => {
     });
     expect(code).toBe(0);
 
-    const content = fs.readFileSync(profile, 'utf8');
-    expect(content).toContain('Set-Alias ll Get-ChildItem');
-    expect(content).not.toContain('adm-cli completion');
-    expect(content).not.toContain('completion\\adm.ps1');
+    for (const p of [profile, profile7]) {
+      const content = fs.readFileSync(p, 'utf8');
+      expect(content).toContain('Set-Alias ll Get-ChildItem');
+      expect(content).not.toContain('adm-cli completion');
+      expect(content).not.toContain('completion\\adm.ps1');
+    }
     expect(f.logs.join('\n')).toContain('WindowsPowerShell');
+    expect(f.logs.join('\n')).toContain('Documents\\PowerShell');
   });
 
   test('fish rc: the fish_add_path PATH line is removed with its marker', async () => {

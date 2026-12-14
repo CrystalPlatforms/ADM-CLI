@@ -67,7 +67,9 @@ describe('buildActionPlan — update matrix (13 managers, dry-run)', () => {
   }
 
   test('unknown manager → null (nothing to execute)', () => {
-    expect(buildActionPlan('update', entry('htop', 'apt'), null)).toBeNull();
+    // 'apt' is a KNOWN manager since the model unification (registry entries
+    // record it) — a truly unknown id is the null case now.
+    expect(buildActionPlan('update', entry('htop', 'portage'), null)).toBeNull();
     expect(buildActionPlan('update', entry('htop', null), null)).toBeNull();
     expect(buildActionPlan('update', null, null)).toBeNull();
   });
@@ -105,11 +107,11 @@ describe('buildActionPlan — remove matrix (13 managers, dry-run)', () => {
     const e = entry('umux', 'cargo', 'C:\\Users\\u\\.cargo\\bin\\umux.exe');
     const plan = buildActionPlan('remove', e, null);
     expect(plan[0].command).toBe('cargo uninstall umux');
-    expect(plan[0].fallbackSteps).toEqual([
+    expect(plan[0].binPathFallback).toEqual([
       { type: 'deletePath', path: 'C:\\Users\\u\\.cargo\\bin\\umux.exe', label: expect.any(String) },
     ]);
     // no binPath → no explicit fallback (the error text still names the file)
-    expect(buildActionPlan('remove', entry('umux', 'cargo'), null)[0].fallbackSteps).toBeUndefined();
+    expect(buildActionPlan('remove', entry('umux', 'cargo'), null)[0].binPathFallback).toBeUndefined();
   });
 
   test('go without a binary → null; unknown action → null', () => {
@@ -234,13 +236,13 @@ describe('runActionPlan', () => {
       cb({ message: `Command failed: ${cmd}\n${stderr}`, stderr }, '', stderr);
     };
     const res = await runActionPlan([
-      { type: 'command', command: 'cargo uninstall umux', label: 'l', fallbackSteps: [{ type: 'deletePath', path: 'C:\\fallback', label: 'lf' }] },
+      { type: 'command', command: 'cargo uninstall umux', label: 'l', binPathFallback: [{ type: 'deletePath', path: 'C:\\fallback', label: 'lf' }] },
     ], { execFunc });
     expect(res).toEqual({ ok: true });          // NOT a failure — cleanup completed the removal
     expect(seen).toEqual(['cargo uninstall umux']); // uninstall failed, fallback was a deletePath (no exec)
   });
 
-  test('corrupt metadata WITHOUT explicit fallbackSteps still extracts the path from the error', async () => {
+  test('corrupt metadata WITHOUT explicit binPathFallback still extracts the path from the error', async () => {
     const BIN = 'C:\\Users\\u\\.cargo\\bin\\umux.exe';
     const stderr = `error: corrupt metadata, \`${BIN}\` does not exist when it should`;
     const deleted = [];
@@ -325,7 +327,7 @@ describe('runActionPlan', () => {
 
   test('an unrelated failure does NOT trigger the fallback', async () => {
     const res = await runActionPlan([
-      { type: 'command', command: 'cargo uninstall umux', label: 'l', fallbackSteps: [{ type: 'deletePath', path: 'C:\\fallback', label: 'lf' }] },
+      { type: 'command', command: 'cargo uninstall umux', label: 'l', binPathFallback: [{ type: 'deletePath', path: 'C:\\fallback', label: 'lf' }] },
     ], { execFunc: (_cmd, _o, cb) => cb({ message: 'cargo: command not found', stderr: 'not found' }, '', 'not found') });
     expect(res.ok).toBe(false);
   });

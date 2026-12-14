@@ -29,4 +29,4 @@ async function writeConfig(obj, dirOverride) {
   await fs.writeFile(file, JSON.stringify(obj, null, 2), 'utf8');
 }
 
-module.exports = { configDir, readConfig, writeConfig, ensureConfigDir };
+module.exports = { configDir, readConfig, writeConfig };

@@ -18,6 +18,7 @@
 // catalog (winget show --id <id> --exact) on winget 1.29.
 const PACKAGE_NAMES = {
   // ── language runtimes ─────────────────────────────────────────
+  node: { winget: 'OpenJS.NodeJS.LTS', choco: 'nodejs-lts', scoop: 'nodejs-lts' },
   python3: { brew: 'python', pacman: 'python', winget: 'Python.Python.3.13' },
   pyenv: {
     apt: { manual: 'pyenv is not in Debian/Ubuntu repos — install via script: curl -fsSL https://pyenv.run | sh' },

@@ -31,4 +31,12 @@ const CHECKS = [
   { id: diskCache.ID, scope: 'env', run: diskCache.run },
 ];
 
-module.exports = { CHECKS };
+// The scope partition — the one place it lives (untangle #54: the report
+// re-encoded it as [["install","Install"],["env","Env"]] and the flags
+// carried their own copy). Check order above must stay grouped per scope.
+const SCOPES = [
+  { id: 'install', label: 'Install' },
+  { id: 'env', label: 'Env' },
+];
+
+module.exports = { CHECKS, SCOPES };

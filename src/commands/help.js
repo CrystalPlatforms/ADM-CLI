@@ -25,7 +25,7 @@ function showHelp() {
     '',
     ...AUTOMATION_HINTS,
     '',
-    'Docs: https://github.com/CrystalPlatforms/ADM-CLI#readme',
+    `Docs: ${require('../identity').README_URL}`,
   ];
   return lines.join('\n');
 }

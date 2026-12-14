@@ -58,27 +58,14 @@ describe('builder matrix — every method generates the expected command', () =>
 });
 
 describe('pip fallback', () => {
-  test('no pip → python3 -m pip', () => {
-    expect(pipCommand('poetry', {})).toBe('python3 -m pip install --upgrade poetry');
-  });
-
-  test('pip3 available → pip3', () => {
-    expect(pipCommand('poetry', { pip3: true })).toBe('pip3 install --upgrade poetry');
-  });
-
-  test('pip available → pip', () => {
-    expect(pipCommand('poetry', { pip: true })).toBe('pip install --upgrade poetry');
-  });
-
-  test('buildToolPlan defaults to python3 -m pip (safe without probing)', () => {
+  test('the plan always uses python3 -m pip (pip/pip3 availability is a runtime fact consent gates)', () => {
+    expect(pipCommand('poetry')).toBe('python3 -m pip install --upgrade poetry');
     const plan = buildToolPlan({ id: 'poetry', installMethod: 'pip' }, ENVS.linux);
     expect(plan.command).toBe('python3 -m pip install --upgrade poetry');
   });
 
   test('Windows fallback is python -m pip — python3.exe is a Store alias stub', () => {
-    expect(pipCommand('aider-chat', {}, 'win32')).toBe('python -m pip install --upgrade aider-chat');
-    // explicit availability still wins
-    expect(pipCommand('aider-chat', { pip: true }, 'win32')).toBe('pip install --upgrade aider-chat');
+    expect(pipCommand('aider-chat', 'win32')).toBe('python -m pip install --upgrade aider-chat');
     const plan = buildToolPlan({ id: 'aider-chat', installMethod: 'pip' }, ENVS.win);
     expect(plan.command).toBe('python -m pip install --upgrade aider-chat');
   });

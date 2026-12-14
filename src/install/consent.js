@@ -13,17 +13,13 @@
 // `decideManager` is the pure core (the test matrix targets it);
 // `createConsentSession` owns the per-run asked/consented memory.
 
-// The catalog tool that provisions a missing manager, and its human name.
-const MANAGER_PROVIDERS = {
-  brew: { tool: 'homebrew', name: 'Homebrew' },
-  npm: { tool: 'node', name: 'Node.js' },
-  pip: { tool: 'python3', name: 'Python' },
-  cargo: { tool: 'rustup', name: 'Rust (rustup)' },
-  go: { tool: 'go', name: 'Go' },
-  gem: { tool: 'ruby', name: 'Ruby' },
-  composer: { tool: 'composer', name: 'PHP (Composer)' },
-  dotnet: { tool: 'dotnet', name: '.NET SDK' },
-};
+const { MANAGERS } = require('../pkg/managers');
+
+// The catalog tool that provisions a missing manager, and its human name —
+// derived from THE manager model (pkg/managers `provider` fields).
+const MANAGER_PROVIDERS = Object.fromEntries(
+  Object.entries(MANAGERS).filter(([, d]) => d.provider).map(([id, d]) => [id, d.provider])
+);
 
 // Which ecosystem manager an install method requires. Entries here make an
 // install DEPENDENT (depth 1 in the execution order); everything else
@@ -116,11 +112,54 @@ function orderByDependencies(entries) {
   return entries.sort((a, b) => managerDepth(a) - managerDepth(b));
 }
 
+// The non-interactive consent pass (#44) — ONE classification shared by the
+// dry-run plan and the real install (untangle #54: two hand-copied loops).
+// Non-interactive → nothing can be asked: a provider listed in ADM_TOOLS
+// (e.g. node) is consent up-front; a tool whose ecosystem manager is missing
+// is blocked with a reason + hint; everything else goes through.
+// Returns:
+//   consented      — Set of managers approved up-front
+//   approved       — entries that install (dependency-ordered, stable)
+//   blocked        — [{ entry, decision, kind }] in pick order;
+//                    kind 'consent' = ecosystem manager missing
+//   managerMissing — manual entries whose system manager is absent
+//                    (requiresManager / managerMissing flags from the plan)
+function resolveNonInteractiveConsent(entries, { requested, availability }) {
+  const consented = new Set(Object.entries(MANAGER_PROVIDERS)
+    .filter(([, p]) => requested.includes(p.tool))
+    .map(([m]) => m));
+  const approved = [];
+  const blocked = [];
+  const managerMissing = [];
+  for (const e of entries) {
+    const mgr = METHOD_MANAGERS[e.method];
+    if (e.status === 'planned' && mgr && availability && availability[mgr] === false) {
+      const decision = decideManager({
+        manager: mgr, toolName: e.name, consented: consented.has(mgr), asked: false, interactive: false,
+      });
+      if (decision.action === 'approved') {
+        approved.push(e);
+        continue;
+      }
+      blocked.push({ entry: e, decision, kind: 'consent' });
+      continue;
+    }
+    if (e.status === 'manual' && (e.requiresManager || e.managerMissing)) {
+      managerMissing.push(e);
+      blocked.push({ entry: e, decision: null, kind: 'manager' });
+      continue;
+    }
+    approved.push(e);
+  }
+  orderByDependencies(approved);
+  return { consented, approved, blocked, managerMissing };
+}
+
 module.exports = {
   MANAGER_PROVIDERS,
   METHOD_MANAGERS,
   decideManager,
   createConsentSession,
-  skipHint,
   orderByDependencies,
+  resolveNonInteractiveConsent,
 };

@@ -139,8 +139,6 @@ module.exports = {
   detectEnvironment,
   formatEnvironment,
   normalizeArch,
-  DISTRO_MANAGERS,
-  selectManager,
   managerCandidates: require('./manager-probe').managerCandidates,
   probeManagers: require('./manager-probe').probeManagers,
 };

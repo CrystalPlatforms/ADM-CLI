@@ -100,7 +100,7 @@ const SCRIPTS = {
 // exact os-arch pair has none.
 function resolveScript(id, os, arch) {
   const table = SCRIPTS[id];
-  if (!table) return { manual: `no script installer known for "${id}" — install manually: https://github.com/CrystalPlatforms/ADM-CLI#manual-tools` };
+  if (!table) return { manual: `no script installer known for "${id}" — install manually: ${require('../identity').MANUAL_TOOLS_URL}` };
   const exact = table[key(os, arch)];
   if (exact) return exact();
   if (table.universal) return table.universal();

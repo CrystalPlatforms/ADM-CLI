@@ -1,21 +1,19 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { saveReport } = require('../reports');
+const { saveReport, reportBody } = require('../reports');
 const { getVersion } = require('../commands/version');
+const { configDir } = require('../config');
+const { ALL_RC_FILES, PS_PROFILE_FILES } = require('../platform/shell');
+const { ADM_RC_MARKERS } = require('../install/shell-paths');
 
 // Removes ADM's footprint:
 //   1. the config dir (~/.adm, or ADM_CONFIG_DIR)
 //   2. PATH entries ADM wrote into shell rc files (marker lines)
 // Idempotent by contract: removing nothing still exits 0 ("already removed").
-const RC_FILES = ['.bashrc', '.bash_profile', '.zprofile', '.zshrc', '.profile', '.config/fish/config.fish'];
-// Windows only: the PowerShell profiles install.ps1 wired completion into
-// (same marker convention, so cleanRcFile handles them unchanged).
-const PS_PROFILE_FILES = [
-  'Documents/WindowsPowerShell/Microsoft.PowerShellProfile.ps1',
-  'Documents/PowerShell/Microsoft.PowerShellProfile.ps1',
-];
-const RC_MARKERS = ['# adm-cli', 'adm completion', 'adm-cli npm path'];
+// rc-file lists and markers come from their owners (platform/shell,
+// install/shell-paths) — the PowerShell profiles match the real $PROFILE
+// names install.ps1 writes (scripts/install.ps1 keeps its own copy in ps1).
 
 function cleanRcFile(rcPath) {
   let content;
@@ -28,7 +26,7 @@ function cleanRcFile(rcPath) {
   const kept = [];
   let removed = 0;
   for (let i = 0; i < lines.length; i++) {
-    if (RC_MARKERS.some(m => lines[i].includes(m))) {
+    if (ADM_RC_MARKERS.some(m => lines[i].includes(m))) {
       removed++;
       // The PATH line ADM appends right after its marker goes too —
       // leave zero trace (v0.3 installer layout; fish uses fish_add_path).
@@ -55,7 +53,7 @@ function cleanRcFile(rcPath) {
 async function runUninstall({ log, err, configDir: cfgDir, home, platform } = {}) {
   log = log || (s => process.stdout.write(s + '\n'));
   err = err || (s => process.stderr.write(s + '\n'));
-  const dir = cfgDir || process.env.ADM_CONFIG_DIR || path.join(home || os.homedir(), '.adm');
+  const dir = cfgDir || (home ? path.join(home, '.adm') : configDir());
   const homeDir = home || os.homedir();
   const plat = platform || process.platform;
 
@@ -70,7 +68,7 @@ async function runUninstall({ log, err, configDir: cfgDir, home, platform } = {}
   }
 
   const cleanedRcs = [];
-  const rcList = plat === 'win32' ? [...RC_FILES, ...PS_PROFILE_FILES] : RC_FILES;
+  const rcList = plat === 'win32' ? [...ALL_RC_FILES, ...PS_PROFILE_FILES.map(segs => path.join(...segs))] : ALL_RC_FILES;
   for (const rc of rcList) {
     const result = cleanRcFile(path.join(homeDir, rc));
     if (result.cleaned) cleanedRcs.push(`${rc} (${result.lines} line${result.lines === 1 ? '' : 's'})`);
@@ -91,15 +89,14 @@ async function runUninstall({ log, err, configDir: cfgDir, home, platform } = {}
   // Persist the uninstall report (owner decision: all reports are saved) —
   // but the config dir is GONE by design, so the report lands in the OS
   // temp dir instead of resurrecting ~/.adm.
-  const body = [
-    `ADM uninstall report — ${new Date().toISOString()}`,
+  const body = reportBody('uninstall', [
     `ADM ${getVersion()}`,
     `config dir: ${dirExisted ? `removed (${dir})` : `already removed (${dir})`}`,
     cleanedRcs.length ? `cleaned rc entries: ${cleanedRcs.join(', ')}` : 'no rc entries cleaned',
-  ].join('\n') + '\n';
+  ]);
   const saved = saveReport('uninstall', body, { configDir: os.tmpdir() });
   if (saved.file) log(`Uninstall report saved: ${saved.file}`);
   return 0;
 }
 
-module.exports = { runUninstall, RC_FILES, RC_MARKERS };
+module.exports = { runUninstall };

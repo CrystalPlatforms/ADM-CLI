@@ -1,7 +1,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { upsertRcEntry, cleanRcEntry, RC_ENTRIES } = require('../../../src/install/shell-paths');
+const { upsertRcEntry, RC_ENTRIES } = require('../../../src/install/shell-paths');
 
 // AC (#29): bash → .bashrc, zsh → .zshrc; double run = zero duplicates;
 // old adm markers cleaned.
@@ -85,21 +85,5 @@ describe('shell-paths upsertRcEntry', () => {
   test('rc entry definitions carry marker + line', () => {
     expect(RC_ENTRIES['npm-global'].line).toContain('.npm-global/bin');
     expect(RC_ENTRIES.launcher.line).toContain('.local/bin');
-  });
-});
-
-describe('shell-paths cleanRcEntry', () => {
-  test('removes all adm marker lines', () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-rc-clean-'));
-    const p = path.join(home, '.bashrc');
-    fs.writeFileSync(p, ['# adm-cli', 'export PATH="$HOME/.local/bin:$PATH"', 'echo hi'].join('\n'), 'utf8');
-    const res = cleanRcEntry({ rcFile: p, home });
-    expect(res.changed).toBe(true);
-    const content = fs.readFileSync(p, 'utf8');
-    expect(content).not.toContain('adm-cli');
-    expect(content).toContain('echo hi');
-    // marker line removed, its export line stays (surgical clean — uninstall
-    // handles the paired line)
-    expect(content).toContain('export PATH');
   });
 });

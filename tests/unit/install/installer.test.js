@@ -221,8 +221,9 @@ d('installer.sh', () => {
     expect(markers).toBe(1);
   });
 
-  test('AC: completion is functional — bash completes `adm` after install', () => {
-    if (!hasBash()) return; // CI covers this in the debian container
+  // bash is missing on some hosts (win32) — a real SKIP, not a silent pass
+  // (untangle #54: the guard used to `return` and report green without testing).
+  (hasBash() ? test : test.skip)('AC: completion is functional — bash completes `adm` after install', () => {
     const home = path.join(work, 'home');
     fs.mkdirSync(home);
     fs.writeFileSync(path.join(home, '.bashrc'), 'export EDITOR=vim\n');

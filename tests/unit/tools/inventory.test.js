@@ -15,33 +15,14 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { scanInventory, findOnPath } = require('../../../src/tools/inventory');
+const { scanInventory } = require('../../../src/tools/inventory');
 
 // #37 Phase 2 probing runs real manager commands by default — tests that only
 // exercise merge/progress behavior stub exec so nothing spawns on the host.
 const noExec = (cmd, opts, cb) => cb(new Error('spawn ENOENT'), '');
 const goBin = () => path.join(os.tmpdir(), 'adm-no-such-go-bin');
 
-describe('findOnPath (owner fix: Windows app-execution aliases)', () => {
-  test('a stat EACCES alias (winget.exe reparse point) still resolves — ACCESS is the authority', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-alias-'));
-    const alias = path.join(dir, 'winget.exe');
-    fs.writeFileSync(alias, '');
-    const eacces = () => { const e = new Error('EACCES'); e.code = 'EACCES'; throw e; };
-    const aliasFs = {
-      accessSync: p => { if (!String(p).endsWith('winget.exe')) throw new Error('ENOENT'); },
-      statSync: p => { if (String(p).endsWith('winget.exe')) eacces(); return { isFile: () => true }; },
-    };
-    expect(findOnPath('winget', { env: { PATH: dir }, platform: 'win32', statSync: aliasFs.statSync, accessSync: aliasFs.accessSync })).toBe(alias);
-  });
-
-  test('a DIRECTORY sharing the tool name is rejected (stat works, isFile false)', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-alias2-'));
-    fs.mkdirSync(path.join(dir, 'git'));
-    const allDirsFs = { accessSync: () => {}, statSync: () => ({ isFile: () => false }) };
-    expect(findOnPath('git', { env: { PATH: dir }, platform: 'linux', statSync: allDirsFs.statSync, accessSync: allDirsFs.accessSync })).toBeNull();
-  });
-});
+// PATH-walk behavior tests live in tests/unit/platform/path-lookup.test.js.
 
 describe('scanInventory', () => {
   test('merges registry + npm + PATH hit for the same tool into ONE entry attributed to the registry', async () => {

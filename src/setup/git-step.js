@@ -1,4 +1,5 @@
 const { readConfig, writeConfig } = require('../config');
+const { defaultPrompt } = require('./prompts');
 
 // Wizard's git step (#30, story 10): user.name + user.email, nothing else
 // (SSH/GPG intentionally cut). Defaults come from the current git config;
@@ -44,7 +45,7 @@ async function readSavedGit({ readConfigFn, configDir } = {}) {
 async function runGitStep(opts = {}) {
   const {
     execFunc,
-    prompt = require('inquirer').prompt,
+    prompt = defaultPrompt, // ADM's own stack — never inquirer (untangle #54)
     log = () => {},
     readConfigFn,
     writeConfigFn,

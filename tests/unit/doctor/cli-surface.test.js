@@ -58,12 +58,15 @@ describe('doctor in the 4 completion scripts (observable AC)', () => {
 describe('the real binary answers on `adm doctor --json`', () => {
   test('spawning bin/adm doctor --json prints one report document (exit in 0/1/2)', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-doctor-e2e-'));
+    // Stub fetch INSIDE the spawned process (tests/helpers/stub-fetch.js) —
+    // the e2e must not touch api.github.com (no-network convention).
+    const stub = path.join(__dirname, '..', '..', 'helpers', 'stub-fetch.js');
     const result = spawnSync(process.execPath,
       [path.join(__dirname, '..', '..', '..', 'bin', 'adm'), 'doctor', '--json'], {
         encoding: 'utf8',
         timeout: 30000,
         cwd: path.join(__dirname, '..', '..', '..', '..'),
-        env: { ...process.env, ADM_CONFIG_DIR: tmp },
+        env: { ...process.env, ADM_CONFIG_DIR: tmp, NODE_OPTIONS: `--require ${stub}` },
       });
     expect([0, 1, 2]).toContain(result.status);
     const report = JSON.parse(result.stdout); // single JSON doc on stdout

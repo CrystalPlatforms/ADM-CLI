@@ -1,7 +1,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { findOnPath, managerAvailable } = require('./inventory');
+const { managerAvailable } = require('./inventory');
+const { findExecutable } = require('../platform/path-lookup');
 
 // tool-info (plan plans/adm-tools-tui.md, Phase 3, #38) — terminal-neutral
 // data module behind the `adm tools` side panel. ONE deep call:
@@ -187,11 +188,12 @@ function revealAvailable(platform, { env, fs: fsMod }) {
       return fsMod.existsSync(path.join(root, 'explorer.exe'));
     }
     if (platform === 'darwin') return fsMod.existsSync('/usr/bin/open');
-    return Boolean(findOnPath('xdg-open', {
+    return Boolean(findExecutable('xdg-open', {
       env,
       platform,
       statSync: fsMod.statSync,
       accessSync: fsMod.accessSync,
+      readdirSync: fsMod.readdirSync,
     }));
   } catch {
     return false;

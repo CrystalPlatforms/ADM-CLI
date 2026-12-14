@@ -42,19 +42,16 @@ function entryBlock(entry) {
   return `${def.marker}\n${def.line}`;
 }
 
-// Lines this module considers "managed by ADM" for a given entry: the marker
-// lines of ANY ADM version plus the exact canonical PATH lines. Removing them
+// Lines this module considers "managed by ADM" for any entry: the marker
+// lines of ANY ADM version plus every canonical PATH line. Removing them
 // before appending is what makes old markers disappear on the way.
 function managedLines(entry) {
   const def = entryFor(entry);
   const lines = [...ADM_RC_MARKERS];
   for (const key of Object.keys(RC_ENTRIES)) {
-    if (key !== 'launcher' && key !== 'npm-global') continue;
     lines.push(RC_ENTRIES[key].line);
   }
-  // Custom entries carry their own line.
-  if (!def.marker) lines.push(def.line);
-  else lines.push(def.line);
+  lines.push(def.line);
   return lines;
 }
 
@@ -107,23 +104,17 @@ function upsertRcEntry(opts = {}) {
   return { changed: !unchanged, rcFile: rcPath, removed };
 }
 
-// Only removes ADM-managed lines (no re-add). Used by uninstall flows that
-// want a surgical cleanup for a single rc.
-function cleanRcEntry(opts = {}) {
-  const {
-    rcFile,
-    home = os.homedir(),
-    readFile = fs.readFileSync,
-    writeFile = fs.writeFileSync,
-  } = opts;
-  if (!rcFile) return { changed: false, removed: 0 };
-  const rcPath = path.isAbsolute(rcFile) ? rcFile : path.join(home, rcFile);
-  const original = readRc(rcPath, readFile);
-  const lines = original.split('\n');
-  const kept = lines.filter(line => !ADM_RC_MARKERS.some(m => line.includes(m)));
-  const removed = lines.length - kept.length;
-  if (removed > 0) writeFile(rcPath, kept.join('\n'), 'utf8');
-  return { changed: removed > 0, removed };
+// The launcher install dir per platform: where the installers put `adm` and
+// the rc entries point at (~/.local/bin on Unix, WindowsApps on Windows).
+// scripts/installer.sh and scripts/install.ps1 carry the same knowledge in
+// their own language (they run before any JS exists) — keep the three in step.
+function defaultBinDir(env = process.env, home = os.homedir(), platform = process.platform) {
+  if (env.ADM_BIN_DIR) return env.ADM_BIN_DIR;
+  if (platform === 'win32') {
+    const localAppData = env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+    return path.join(localAppData, 'Microsoft', 'WindowsApps');
+  }
+  return path.join(home, '.local', 'bin');
 }
 
-module.exports = { upsertRcEntry, cleanRcEntry, RC_ENTRIES, ADM_RC_MARKERS, entryBlock };
+module.exports = { upsertRcEntry, RC_ENTRIES, ADM_RC_MARKERS, entryBlock, defaultBinDir };

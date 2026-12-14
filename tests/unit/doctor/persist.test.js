@@ -20,10 +20,10 @@ describe('writeDoctorLast — atomic temp+rename write', () => {
     expect(fs.readdirSync(dir)).toEqual(['doctor-last.json']);
   });
 
-  test('creates a missing config dir instead of failing', async () => {
+  test('a missing config dir is NOT resurrected (owner policy, same as reports) — it rejects', async () => {
     const nested = path.join(dir, 'new-config-dir');
-    await writeDoctorLast(nested, '{}\n');
-    expect(fs.readFileSync(path.join(nested, 'doctor-last.json'), 'utf8')).toBe('{}\n');
+    await expect(writeDoctorLast(nested, '{}\n')).rejects.toThrow('not creating it');
+    expect(fs.existsSync(nested)).toBe(false);
   });
 
   test('replaces an existing doctor-last.json (rename overwrites)', async () => {
@@ -35,7 +35,7 @@ describe('writeDoctorLast — atomic temp+rename write', () => {
 
   test('cleans the temp file up when the write fails', async () => {
     const broken = { // fs mock whose writeFile always throws
-      mkdir: async () => {},
+      stat: async () => ({}),
       writeFile: async () => { throw new Error('disk full'); },
       rename: async () => {},
       unlink: async () => {},
