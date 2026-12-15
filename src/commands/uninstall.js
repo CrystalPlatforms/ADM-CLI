@@ -68,7 +68,10 @@ async function runUninstall({ log, err, configDir: cfgDir, home, platform } = {}
   }
 
   const cleanedRcs = [];
-  const rcList = plat === 'win32' ? [...ALL_RC_FILES, ...PS_PROFILE_FILES.map(segs => path.join(...segs))] : ALL_RC_FILES;
+  // win32 contract: profile paths always use backslashes, even when the code
+  // runs on a posix host (tests and CI simulate win32 there) — path.join would
+  // otherwise follow the host separator and break the simulated uninstall.
+  const rcList = plat === 'win32' ? [...ALL_RC_FILES, ...PS_PROFILE_FILES.map(segs => path.win32.join(...segs))] : ALL_RC_FILES;
   for (const rc of rcList) {
     const result = cleanRcFile(path.join(homeDir, rc));
     if (result.cleaned) cleanedRcs.push(`${rc} (${result.lines} line${result.lines === 1 ? '' : 's'})`);

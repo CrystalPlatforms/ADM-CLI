@@ -94,8 +94,10 @@ describe('runUninstall — idempotency contract', () => {
     // The REAL profile names install.ps1 writes ($PROFILE): current pwsh is
     // Microsoft.PowerShell_profile.ps1 (underscore) — the pre-untangle code
     // cleaned a name nothing ever wrote.
-    const profile = path.join(f.home, 'Documents', 'WindowsPowerShell', 'Microsoft.PowerShell_profile.ps1');
-    const profile7 = path.join(f.home, 'Documents', 'PowerShell', 'Microsoft.PowerShell_profile.ps1');
+    // win32 paths (backslashes), matching what the source writes for the
+    // simulated platform — path.join here would follow the host separator.
+    const profile = path.win32.join(f.home, 'Documents', 'WindowsPowerShell', 'Microsoft.PowerShell_profile.ps1');
+    const profile7 = path.win32.join(f.home, 'Documents', 'PowerShell', 'Microsoft.PowerShell_profile.ps1');
     fs.mkdirSync(path.dirname(profile), { recursive: true });
     fs.mkdirSync(path.dirname(profile7), { recursive: true });
     const markerBody = [
