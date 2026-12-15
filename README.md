@@ -1,3 +1,5 @@
+<p align="center"><img src="landing/assets/icon.jpg" width="96" height="96" alt="ADM logo"></p>
+
 # ADM CLI
 
 **ADM** is a lightweight, multi-platform developer environment installer.

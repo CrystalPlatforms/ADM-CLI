@@ -147,3 +147,9 @@ vite.config.ts.timestamp-*
 dist/
 dist-test/
 .aider*
+
+# Content drafts (published manually, never committed)
+writes-content/
+
+# Release video run folder (local only)
+release-video/
