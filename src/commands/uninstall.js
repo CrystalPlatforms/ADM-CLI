@@ -73,7 +73,8 @@ async function runUninstall({ log, err, configDir: cfgDir, home, platform } = {}
   // otherwise follow the host separator and break the simulated uninstall.
   const rcList = plat === 'win32' ? [...ALL_RC_FILES, ...PS_PROFILE_FILES.map(segs => path.win32.join(...segs))] : ALL_RC_FILES;
   for (const rc of rcList) {
-    const result = cleanRcFile(path.join(homeDir, rc));
+    const rcPath = plat === 'win32' ? path.win32.join(homeDir, rc) : path.join(homeDir, rc);
+    const result = cleanRcFile(rcPath);
     if (result.cleaned) cleanedRcs.push(`${rc} (${result.lines} line${result.lines === 1 ? '' : 's'})`);
   }
 
