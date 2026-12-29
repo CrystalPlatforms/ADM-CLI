@@ -5,7 +5,7 @@
 
 ## 1. Overview
 
-ADM (`@crystalplatforms/adm` v0.4.0) is a lightweight, multi-platform developer-environment installer CLI. Running `adm` on a fresh machine opens an interactive wizard (11 tool categories, 277 tools) that installs tools the right way for the detected OS, distro, package manager, architecture and shell, then prints a ✓/✗ report. The recommended install channel is a portable bundle that ships its own private Node runtime in `~/.adm/`, so no Node.js is needed on the target machine. Explicitly no TUI-framework bloat, no AI, no cloud integrations. Targets macOS, Linux, Windows; MIT; repo `github.com/CrystalPlatforms/ADM-CLI`.
+ADM (`@crystalplatforms/adm` v0.4.0) is a lightweight, multi-platform developer-environment installer CLI. Running `adm` on a fresh machine opens an interactive wizard (11 tool categories, 277 tools) that installs tools the right way for the detected OS, distro, package manager, architecture and shell, then prints a ✓/✗ report. The recommended install channel is a portable bundle that ships its own private Node runtime in `~/.adm/`, so no Node.js is needed on the target machine. Explicitly no TUI-framework bloat, no AI, no cloud integrations. Targets macOS, Linux, Windows; GPL-3.0-or-later; repo `github.com/CrystalPlatforms/ADM-CLI`.
 
 ## 2. Tech stack
 

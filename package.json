@@ -3,7 +3,7 @@
   "version": "0.5.0",
   "description": "ADM — lightweight, multi-platform developer environment installer",
   "author": "CrystalPlatforms",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/CrystalPlatforms/ADM-CLI.git"

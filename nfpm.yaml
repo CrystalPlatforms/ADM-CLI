@@ -16,7 +16,7 @@ description: |-
   OS, package manager, architecture and shell. Ships its own private Node
   runtime - no system Node needed.
 homepage: https://github.com/CrystalPlatforms/ADM-CLI
-license: MIT
+license: GPL-3.0-or-later
 contents:
   - src: ./opt/adm/
     dst: /opt/adm
